@@ -21,9 +21,9 @@ namespace BLL
 
         public List<Proveedor06AV> ObtenerActivos() => ObtenerTodos().Where(p => p.Activo).ToList();
 
-        public Proveedor06AV ObtenerPorCuit(string cuit)
+        public Proveedor06AV ObtenerPorId(int id)
         {
-            try { return _mpp.ObtenerPorCuit(cuit); }
+            try { return _mpp.ObtenerPorId(id); }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo obtener el proveedor.", ex); }
         }
 
@@ -40,30 +40,34 @@ namespace BLL
 
         public void Modificar(Proveedor06AV p)
         {
-            // El CUIT es la clave primaria: no se modifica, identifica al proveedor.
-            Proveedor06AV actual = _mpp.ObtenerPorCuit(Cuit06AV.Formatear(p?.Cuit ?? ""));
+            Proveedor06AV actual = _mpp.ObtenerPorId(p?.Id ?? 0);
             if (actual == null)
-                throw new NoEncontradoException06AV($"No existe el proveedor con CUIT {p?.Cuit}.");
-            Validar(p, false);
+                throw new NoEncontradoException06AV($"No existe el proveedor #{p?.Id}.");
+            bool cuitCambio = Cuit06AV.SoloDigitos(actual.Cuit) != Cuit06AV.SoloDigitos(p.Cuit);
+            Validar(p, cuitCambio);
+
+            var mismoCuit = _mpp.ObtenerPorCuit(p.Cuit);
+            if (mismoCuit != null && mismoCuit.Id != p.Id)
+                throw new DuplicadoException06AV($"Otro proveedor ya usa el CUIT {p.Cuit}.");
 
             try { _mpp.Modificar(p); }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo modificar el proveedor.", ex); }
 
-            AuditoriaPcFactory06AV.Modificacion($"Proveedor CUIT: {p.Cuit}", ModuloBitacora.Proveedores);
+            AuditoriaPcFactory06AV.Modificacion($"Proveedor #{p.Id}", ModuloBitacora.Proveedores);
         }
 
-        public bool Eliminar(string cuit)
+        public bool Eliminar(int id)
         {
-            var actual = _mpp.ObtenerPorCuit(cuit);
+            var actual = _mpp.ObtenerPorId(id);
             if (actual == null)
-                throw new NoEncontradoException06AV($"No existe el proveedor con CUIT {cuit}.");
+                throw new NoEncontradoException06AV($"No existe el proveedor #{id}.");
             bool eliminado;
-            try { eliminado = _mpp.Eliminar(cuit); }
+            try { eliminado = _mpp.Eliminar(id); }
             catch (PcFactoryException06AV) { throw; }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo eliminar el proveedor.", ex); }
 
-            if (eliminado) AuditoriaPcFactory06AV.Baja($"Proveedor CUIT {cuit} eliminado", ModuloBitacora.Proveedores);
-            else AuditoriaPcFactory06AV.Baja($"Proveedor CUIT {cuit} dado de baja (tiene cotizaciones)", ModuloBitacora.Proveedores);
+            if (eliminado) AuditoriaPcFactory06AV.Baja($"Proveedor #{id} eliminado", ModuloBitacora.Proveedores);
+            else AuditoriaPcFactory06AV.Baja($"Proveedor #{id} dado de baja (tiene cotizaciones)", ModuloBitacora.Proveedores);
             return eliminado;
         }
 

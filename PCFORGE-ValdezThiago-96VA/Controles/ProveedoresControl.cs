@@ -75,7 +75,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
                 .OrderByDescending(p => p.Activo).ThenBy(p => p.Nombre)
                 .Select(p => new ProveedorVm
                 {
-                    Codigo = p.Cuit,
+                    Codigo = "PRV-" + p.Id.ToString("0000"),
                     Nombre = p.Nombre,
                     Cuit = p.Cuit,
                     Email = p.Email,
@@ -91,7 +91,6 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             var t = GestorIdioma06AV.Instancia;
             void H(string col, string key) { if (Grilla.Columns[col] != null) Grilla.Columns[col].HeaderText = t.Obtener(key); }
             H("Codigo", "pcf_col_codigo");
-            if (Grilla.Columns["Codigo"] != null) Grilla.Columns["Codigo"].Visible = false;
             H("Nombre", "pcf_prov_nombre");
             H("Cuit", "cuit");
             H("Email", "email");
@@ -113,7 +112,6 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             _sel = null;
             txtNombre.Clear(); txtCuit.Clear(); txtEmail.Clear(); txtTel.Clear(); txtDir.Clear();
             chkActivo.Checked = true;
-            txtCuit.ReadOnly = false;
         }
 
         protected override bool CargarSeleccionEnCampos()
@@ -123,7 +121,6 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             _sel = p;
             txtNombre.Text = p.Nombre;
             txtCuit.Text = p.Cuit;
-            txtCuit.ReadOnly = true; // la clave natural no se modifica
             txtEmail.Text = p.Email;
             txtTel.Text = p.Telefono;
             txtDir.Text = p.Direccion;
@@ -135,6 +132,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         {
             var p = new Proveedor06AV
             {
+                Id = editando && _sel != null ? _sel.Id : 0,
                 Nombre = txtNombre.Text.Trim(),
                 Cuit = txtCuit.Text.Trim(),
                 Email = txtEmail.Text.Trim(),
@@ -158,7 +156,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             if (!Confirmar(t.Obtener("pcf_prov_confirmar_eliminar", p.Nombre), t.Obtener("eliminar"))) return;
             try
             {
-                bool eliminado = _bll.Eliminar(p.Cuit);
+                bool eliminado = _bll.Eliminar(p.Id);
                 ConfirmacionForm.MostrarInfo(
                     t.Obtener(eliminado ? "pcf_prov_eliminado" : "pcf_prov_desactivado", p.Nombre),
                     t.Obtener("pcf_proveedores_titulo"),

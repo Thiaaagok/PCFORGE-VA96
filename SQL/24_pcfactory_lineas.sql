@@ -5,7 +5,8 @@
 
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'LineasEnsamblaje')
 CREATE TABLE LineasEnsamblaje (
-    Nombre      NVARCHAR(100) NOT NULL PRIMARY KEY,   -- PK natural: nombre de la linea (no se modifica)
+    Id          INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    Nombre      NVARCHAR(100) NOT NULL,
     Descripcion NVARCHAR(200) NULL,
     Disponible  BIT NOT NULL CONSTRAINT DF_Linea_Disp DEFAULT (1)
 );
@@ -15,16 +16,16 @@ CREATE OR ALTER PROCEDURE sp_Lineas_ObtenerTodas
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT Nombre, Descripcion, Disponible FROM LineasEnsamblaje ORDER BY Nombre;
+    SELECT Id, Nombre, Descripcion, Disponible FROM LineasEnsamblaje ORDER BY Nombre;
 END
 GO
 
-CREATE OR ALTER PROCEDURE sp_Lineas_ObtenerPorNombre
-    @Nombre NVARCHAR(100)
+CREATE OR ALTER PROCEDURE sp_Lineas_ObtenerPorId
+    @Id INT
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT Nombre, Descripcion, Disponible FROM LineasEnsamblaje WHERE Nombre = @Nombre;
+    SELECT Id, Nombre, Descripcion, Disponible FROM LineasEnsamblaje WHERE Id = @Id;
 END
 GO
 
@@ -35,26 +36,27 @@ BEGIN
     SET NOCOUNT ON;
     INSERT INTO LineasEnsamblaje (Nombre, Descripcion, Disponible)
     VALUES (@Nombre, @Descripcion, @Disponible);
+    SELECT CAST(SCOPE_IDENTITY() AS INT) AS NuevoId;
 END
 GO
 
 CREATE OR ALTER PROCEDURE sp_Lineas_Modificar
-    @Nombre NVARCHAR(100), @Descripcion NVARCHAR(200), @Disponible BIT
+    @Id INT, @Nombre NVARCHAR(100), @Descripcion NVARCHAR(200), @Disponible BIT
 AS
 BEGIN
     SET NOCOUNT ON;
     UPDATE LineasEnsamblaje
-    SET Descripcion = @Descripcion, Disponible = @Disponible
-    WHERE Nombre = @Nombre;
+    SET Nombre = @Nombre, Descripcion = @Descripcion, Disponible = @Disponible
+    WHERE Id = @Id;
 END
 GO
 
 CREATE OR ALTER PROCEDURE sp_Lineas_Eliminar
-    @Nombre NVARCHAR(100)
+    @Id INT
 AS
 BEGIN
     SET NOCOUNT ON;
-    DELETE FROM LineasEnsamblaje WHERE Nombre = @Nombre;
+    DELETE FROM LineasEnsamblaje WHERE Id = @Id;
 END
 GO
 

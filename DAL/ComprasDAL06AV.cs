@@ -19,13 +19,13 @@ namespace DAL
             return salida.Value == null || salida.Value == DBNull.Value ? 0 : Convert.ToInt32(salida.Value);
         }
 
-        public void RegistrarCotizacion(string numero, string cuitProveedor, DateTime fechaLimite, string dniRepositor,
+        public void RegistrarCotizacion(string numero, int idProveedor, DateTime fechaLimite, string dniRepositor,
                                         string condiciones, string detalleXml)
         {
             EjecutarSPNonQuery("sp_Cotizacion_Registrar", new Dictionary<string, object>
             {
                 { "@Numero", numero },
-                { "@CuitProveedor", cuitProveedor },
+                { "@IdProveedor", idProveedor },
                 { "@FechaLimite", fechaLimite.Date },
                 { "@DniRepositor", string.IsNullOrWhiteSpace(dniRepositor) ? (object)DBNull.Value : dniRepositor },
                 { "@Condiciones", (object)condiciones ?? "" },

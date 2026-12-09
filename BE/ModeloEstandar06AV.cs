@@ -5,6 +5,7 @@ namespace BE
 {
     public class ModeloEstandar06AV
     {
+        public int Id { get; set; }
         public string Nombre { get; set; }
         public string Descripcion { get; set; }
         public List<Componente06AV> Componentes { get; set; } = new List<Componente06AV>();

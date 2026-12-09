@@ -15,7 +15,7 @@
 --  Por eso:
 --    · PedidosCotizacion.IdOrdenCompra pasa a NULL (el pedido existe antes que la OC)
 --      y gana FechaLimite y DniRepositor.
---    · OrdenesCompra gana CuitProveedor.
+--    · OrdenesCompra gana IdProveedor.
 --    · sp_OrdenesCompra_RegistrarDesdeCotizacion crea la OC y su detalle en una
 --      sola transacción a partir del pedido aprobado.
 --    · La numeración de OC saltea números ya usados y la secuencia se re-sincroniza
@@ -97,29 +97,29 @@ IF EXISTS (SELECT 1 FROM #Cambio44 WHERE Que IN ('PedidosCotizacion.FechaLimite'
            INNER JOIN OrdenesCompra oc ON oc.Id = c.IdOrdenCompra;
 GO
 
--- ── 3) OrdenesCompra.CuitProveedor ─────────────────────────────────────────────
-IF COL_LENGTH('OrdenesCompra', 'CuitProveedor') IS NULL
+-- ── 3) OrdenesCompra.IdProveedor ─────────────────────────────────────────────
+IF COL_LENGTH('OrdenesCompra', 'IdProveedor') IS NULL
 BEGIN
-    ALTER TABLE OrdenesCompra ADD CuitProveedor NVARCHAR(20) NULL;
-    INSERT INTO #Cambio44 VALUES ('OrdenesCompra.CuitProveedor');
+    ALTER TABLE OrdenesCompra ADD IdProveedor INT NULL;
+    INSERT INTO #Cambio44 VALUES ('OrdenesCompra.IdProveedor');
 END
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_OC_Proveedor')
     ALTER TABLE OrdenesCompra ADD CONSTRAINT FK_OC_Proveedor
-        FOREIGN KEY (CuitProveedor) REFERENCES Proveedores(Cuit);
+        FOREIGN KEY (IdProveedor) REFERENCES Proveedores(Id);
 GO
 
 -- Órdenes anteriores: el proveedor es el de su cotización aprobada.
-IF EXISTS (SELECT 1 FROM #Cambio44 WHERE Que = 'OrdenesCompra.CuitProveedor')
+IF EXISTS (SELECT 1 FROM #Cambio44 WHERE Que = 'OrdenesCompra.IdProveedor')
     UPDATE oc
-    SET    oc.CuitProveedor = c.CuitProveedor
+    SET    oc.IdProveedor = c.IdProveedor
     FROM   OrdenesCompra oc
-           CROSS APPLY (SELECT TOP 1 x.CuitProveedor
+           CROSS APPLY (SELECT TOP 1 x.IdProveedor
                         FROM   PedidosCotizacion x
                         WHERE  x.IdOrdenCompra = oc.Id AND x.Estado = 1 /*Aprobado*/
                         ORDER  BY x.FechaEmision DESC) c
-    WHERE  oc.CuitProveedor IS NULL;
+    WHERE  oc.IdProveedor IS NULL;
 GO
 
 -- ── 4) Numeración de OC ──────────────────────────────────────────────────────
@@ -142,7 +142,7 @@ GO
 -- @Detalle: <detalle><d c="CPU-001" q="8" p="120.50"/>...</detalle>
 CREATE OR ALTER PROCEDURE sp_Cotizacion_Registrar
     @Numero       NVARCHAR(30),
-    @CuitProveedor  NVARCHAR(20),
+    @IdProveedor    INT,
     @FechaLimite  DATE,
     @DniRepositor NVARCHAR(20),
     @Condiciones  NVARCHAR(500),
@@ -164,9 +164,9 @@ BEGIN
 
     BEGIN TRANSACTION;
 
-    INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones,
+    INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones,
                                    FechaLimite, DniRepositor)
-    SELECT @Numero, NULL, @CuitProveedor, 0 /*PorAprobar*/, SUM(ROUND(Cantidad * Precio, 2)), @Condiciones,
+    SELECT @Numero, NULL, @IdProveedor, 0 /*PorAprobar*/, SUM(ROUND(Cantidad * Precio, 2)), @Condiciones,
            @FechaLimite, @DniRepositor
     FROM   @Lineas;
 
@@ -213,8 +213,8 @@ BEGIN
 
     BEGIN TRANSACTION;
 
-    DECLARE @Estado INT, @IdOc NVARCHAR(30), @CuitProveedor NVARCHAR(20), @DniRepositor NVARCHAR(20);
-    SELECT @Estado = Estado, @IdOc = IdOrdenCompra, @CuitProveedor = CuitProveedor, @DniRepositor = DniRepositor
+    DECLARE @Estado INT, @IdOc NVARCHAR(30), @IdProveedor INT, @DniRepositor NVARCHAR(20);
+    SELECT @Estado = Estado, @IdOc = IdOrdenCompra, @IdProveedor = IdProveedor, @DniRepositor = DniRepositor
     FROM   PedidosCotizacion WITH (UPDLOCK, HOLDLOCK)
     WHERE  Numero = @NumeroCotizacion;
 
@@ -229,8 +229,8 @@ BEGIN
 
     EXEC sp_OrdenesCompra_SiguienteNumero @NumeroCompra OUTPUT;
 
-    INSERT INTO OrdenesCompra (Id, NumeroCompra, FechaLimite, DniRepositor, Estado, CuitProveedor)
-    VALUES (@Id, @NumeroCompra, @FechaLimite, @DniRepositor, 1 /*Enviada*/, @CuitProveedor);
+    INSERT INTO OrdenesCompra (Id, NumeroCompra, FechaLimite, DniRepositor, Estado, IdProveedor)
+    VALUES (@Id, @NumeroCompra, @FechaLimite, @DniRepositor, 1 /*Enviada*/, @IdProveedor);
 
     INSERT INTO OrdenCompraDetalle (IdOrdenCompra, CodigoComponente, Cantidad)
     SELECT @Id, CodigoComponente, Cantidad
@@ -246,7 +246,7 @@ GO
 CREATE OR ALTER PROCEDURE sp_OrdenesCompra_ObtenerTodas AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT Id, NumeroCompra, FechaLimite, DniRepositor, Estado, FechaCierre, MotivoCierre, CuitProveedor
+    SELECT Id, NumeroCompra, FechaLimite, DniRepositor, Estado, FechaCierre, MotivoCierre, IdProveedor
     FROM   OrdenesCompra
     ORDER  BY NumeroCompra DESC;
 END
@@ -255,7 +255,7 @@ GO
 CREATE OR ALTER PROCEDURE sp_Cotizacion_ObtenerTodas AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones, FechaEmision,
+    SELECT Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones, FechaEmision,
            DniGerenteAprobador, FechaLimite, DniRepositor
     FROM   PedidosCotizacion
     ORDER  BY FechaEmision DESC;
@@ -265,7 +265,7 @@ GO
 CREATE OR ALTER PROCEDURE sp_Cotizacion_ObtenerPorOrden @IdOrdenCompra NVARCHAR(30) AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones, FechaEmision,
+    SELECT Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones, FechaEmision,
            DniGerenteAprobador, FechaLimite, DniRepositor
     FROM   PedidosCotizacion
     WHERE  IdOrdenCompra = @IdOrdenCompra

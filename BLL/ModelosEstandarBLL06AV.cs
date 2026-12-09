@@ -25,9 +25,6 @@ namespace BLL
         public void Crear(ModeloEstandar06AV modelo)
         {
             Validar(modelo);
-            modelo.Nombre = modelo.Nombre.Trim();
-            if (_mpp.ObtenerTodos().Exists(m => string.Equals(m.Nombre, modelo.Nombre, StringComparison.OrdinalIgnoreCase)))
-                throw new DuplicadoException06AV($"Ya existe un modelo llamado '{modelo.Nombre}'.");
             try { _mpp.Agregar(modelo); }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo crear el modelo estándar.", ex); }
 
@@ -37,23 +34,23 @@ namespace BLL
         public void Modificar(ModeloEstandar06AV modelo)
         {
             Validar(modelo);
-            if (!_mpp.ObtenerTodos().Exists(m => m.Nombre == modelo.Nombre))
+            if (modelo.Id <= 0)
                 throw new NoEncontradoException06AV("El modelo estándar no existe.");
             try { _mpp.Modificar(modelo); }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo modificar el modelo estándar.", ex); }
 
-            AuditoriaPcFactory06AV.Modificacion($"Modelo estándar: {modelo.Nombre}", ModuloBitacora.Produccion);
+            AuditoriaPcFactory06AV.Modificacion($"Modelo estándar #{modelo.Id}", ModuloBitacora.Produccion);
         }
 
-        public void Eliminar(string nombre)
+        public void Eliminar(int id)
         {
-            if (string.IsNullOrWhiteSpace(nombre))
+            if (id <= 0)
                 throw new NoEncontradoException06AV("El modelo estándar no existe.");
-            try { _mpp.Eliminar(nombre); }
+            try { _mpp.Eliminar(id); }
             catch (PcFactoryException06AV) { throw; }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo eliminar el modelo estándar.", ex); }
 
-            AuditoriaPcFactory06AV.Baja($"Modelo estándar: {nombre}", ModuloBitacora.Produccion);
+            AuditoriaPcFactory06AV.Baja($"Modelo estándar #{id}", ModuloBitacora.Produccion);
         }
 
         private void Validar(ModeloEstandar06AV modelo)

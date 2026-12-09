@@ -133,27 +133,27 @@ END
 GO
 
 CREATE OR ALTER PROCEDURE sp_ModeloEstandar_ObtenerComponentes
-    @NombreModelo NVARCHAR(150)
+    @IdModelo INT
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT CodigoComponente, Cantidad FROM ModeloEstandarComponentes WHERE NombreModelo = @NombreModelo;
+    SELECT CodigoComponente, Cantidad FROM ModeloEstandarComponentes WHERE IdModelo = @IdModelo;
 END
 GO
 
 CREATE OR ALTER PROCEDURE sp_ModeloEstandar_AgregarComponente
-    @NombreModelo NVARCHAR(150), @CodigoComponente NVARCHAR(50), @Cantidad INT = 1
+    @IdModelo INT, @CodigoComponente NVARCHAR(50), @Cantidad INT = 1
 AS
 BEGIN
     SET NOCOUNT ON;
     IF @Cantidad IS NULL OR @Cantidad < 1 SET @Cantidad = 1;
     IF EXISTS (SELECT 1 FROM ModeloEstandarComponentes
-               WHERE NombreModelo = @NombreModelo AND CodigoComponente = @CodigoComponente)
+               WHERE IdModelo = @IdModelo AND CodigoComponente = @CodigoComponente)
         UPDATE ModeloEstandarComponentes SET Cantidad = @Cantidad
-        WHERE  NombreModelo = @NombreModelo AND CodigoComponente = @CodigoComponente;
+        WHERE  IdModelo = @IdModelo AND CodigoComponente = @CodigoComponente;
     ELSE
-        INSERT INTO ModeloEstandarComponentes (NombreModelo, CodigoComponente, Cantidad)
-        VALUES (@NombreModelo, @CodigoComponente, @Cantidad);
+        INSERT INTO ModeloEstandarComponentes (IdModelo, CodigoComponente, Cantidad)
+        VALUES (@IdModelo, @CodigoComponente, @Cantidad);
 END
 GO
 
@@ -228,25 +228,25 @@ GO
 UPDATE mc SET CodigoComponente = N'MB-001'
 FROM   ModeloEstandarComponentes mc
 WHERE  mc.CodigoComponente = N'MB-002'
-  AND  EXISTS (SELECT 1 FROM ModeloEstandarComponentes x WHERE x.NombreModelo = mc.NombreModelo AND x.CodigoComponente = N'CPU-001')
-  AND  NOT EXISTS (SELECT 1 FROM ModeloEstandarComponentes x WHERE x.NombreModelo = mc.NombreModelo AND x.CodigoComponente = N'MB-001')
+  AND  EXISTS (SELECT 1 FROM ModeloEstandarComponentes x WHERE x.IdModelo = mc.IdModelo AND x.CodigoComponente = N'CPU-001')
+  AND  NOT EXISTS (SELECT 1 FROM ModeloEstandarComponentes x WHERE x.IdModelo = mc.IdModelo AND x.CodigoComponente = N'MB-001')
   AND  EXISTS (SELECT 1 FROM Componentes c WHERE c.Codigo = N'MB-001');
 
 UPDATE mc SET CodigoComponente = N'MB-002'
 FROM   ModeloEstandarComponentes mc
 WHERE  mc.CodigoComponente = N'MB-001'
-  AND  EXISTS (SELECT 1 FROM ModeloEstandarComponentes x WHERE x.NombreModelo = mc.NombreModelo AND x.CodigoComponente = N'CPU-002')
-  AND  NOT EXISTS (SELECT 1 FROM ModeloEstandarComponentes x WHERE x.NombreModelo = mc.NombreModelo AND x.CodigoComponente = N'MB-002')
+  AND  EXISTS (SELECT 1 FROM ModeloEstandarComponentes x WHERE x.IdModelo = mc.IdModelo AND x.CodigoComponente = N'CPU-002')
+  AND  NOT EXISTS (SELECT 1 FROM ModeloEstandarComponentes x WHERE x.IdModelo = mc.IdModelo AND x.CodigoComponente = N'MB-002')
   AND  EXISTS (SELECT 1 FROM Componentes c WHERE c.Codigo = N'MB-002');
 
-INSERT INTO ModeloEstandarComponentes (NombreModelo, CodigoComponente, Cantidad)
-SELECT mc.NombreModelo, N'GPU-001', 1
+INSERT INTO ModeloEstandarComponentes (IdModelo, CodigoComponente, Cantidad)
+SELECT mc.IdModelo, N'GPU-001', 1
 FROM   ModeloEstandarComponentes mc
 WHERE  mc.CodigoComponente = N'CPU-002'
   AND  EXISTS (SELECT 1 FROM Componentes c WHERE c.Codigo = N'GPU-001' AND c.Bit_Lo_Bo = 0)
   AND  NOT EXISTS (SELECT 1 FROM ModeloEstandarComponentes x
                    INNER JOIN Componentes c ON c.Codigo = x.CodigoComponente
-                   WHERE x.NombreModelo = mc.NombreModelo AND c.Tipo = 6);
+                   WHERE x.IdModelo = mc.IdModelo AND c.Tipo = 6);
 GO
 
 -- ── 6) Reglas de compatibilidad configurables ────────────────

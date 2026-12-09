@@ -9,37 +9,38 @@ namespace DAL
     {
         public DataTable ObtenerTodos() => EjecutarSP("sp_ModeloEstandar_ObtenerTodos", null);
 
-        public DataTable ObtenerComponentes(string nombreModelo) =>
+        public DataTable ObtenerComponentes(int idModelo) =>
             EjecutarSP("sp_ModeloEstandar_ObtenerComponentes",
-                new Dictionary<string, object> { { "@NombreModelo", nombreModelo } });
+                new Dictionary<string, object> { { "@IdModelo", idModelo } });
 
-        public void Agregar(string nombre, string descripcion)
+        public int Agregar(string nombre, string descripcion)
         {
-            EjecutarSPNonQuery("sp_ModeloEstandar_Agregar", new Dictionary<string, object>
+            object id = EjecutarSPEscalar("sp_ModeloEstandar_Agregar", new Dictionary<string, object>
             {
                 { "@Nombre", nombre }, { "@Descripcion", (object)descripcion ?? "" }
             });
+            return id == null || id == DBNull.Value ? 0 : Convert.ToInt32(id);
         }
 
-        public void Modificar(string nombre, string descripcion) =>
+        public void Modificar(int id, string nombre, string descripcion) =>
             EjecutarSPNonQuery("sp_ModeloEstandar_Modificar", new Dictionary<string, object>
             {
-                { "@Nombre", nombre }, { "@Descripcion", (object)descripcion ?? "" }
+                { "@Id", id }, { "@Nombre", nombre }, { "@Descripcion", (object)descripcion ?? "" }
             });
 
-        public void Eliminar(string nombre) =>
+        public void Eliminar(int id) =>
             EjecutarSPNonQuery("sp_ModeloEstandar_Eliminar",
-                new Dictionary<string, object> { { "@Nombre", nombre } });
+                new Dictionary<string, object> { { "@Id", id } });
 
-        public void AgregarComponente(string nombreModelo, string codigo, int cantidad) =>
+        public void AgregarComponente(int idModelo, string codigo, int cantidad) =>
             EjecutarSPNonQuery("sp_ModeloEstandar_AgregarComponente", new Dictionary<string, object>
             {
-                { "@NombreModelo", nombreModelo }, { "@CodigoComponente", codigo }, { "@Cantidad", cantidad }
+                { "@IdModelo", idModelo }, { "@CodigoComponente", codigo }, { "@Cantidad", cantidad }
             });
 
-        public void QuitarComponentes(string nombreModelo) =>
+        public void QuitarComponentes(int idModelo) =>
             EjecutarSPNonQuery("sp_ModeloEstandar_QuitarComponentes",
-                new Dictionary<string, object> { { "@NombreModelo", nombreModelo } });
+                new Dictionary<string, object> { { "@IdModelo", idModelo } });
 
         #region Helpers
 

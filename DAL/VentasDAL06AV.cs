@@ -7,40 +7,40 @@ namespace DAL
 {
     public class VentasDAL06AV
     {
-        public string AgregarComputadora(string nombre, int tipoConfiguracion, decimal precioTotal, string nombreModelo)
+        public int AgregarComputadora(string nombre, int tipoConfiguracion, decimal precioTotal, int? idModeloOrigen)
         {
             object id = EjecutarSPEscalar("sp_Computadoras_Agregar", new Dictionary<string, object>
             {
                 { "@Nombre", (object)nombre ?? "" },
                 { "@TipoConfiguracion", tipoConfiguracion },
                 { "@PrecioTotal", precioTotal },
-                { "@NombreModelo", string.IsNullOrEmpty(nombreModelo) ? DBNull.Value : (object)nombreModelo }
+                { "@IdModeloOrigen", idModeloOrigen.HasValue ? (object)idModeloOrigen.Value : DBNull.Value }
             });
-            return id == null || id == DBNull.Value ? null : Convert.ToString(id);
+            return id == null || id == DBNull.Value ? 0 : Convert.ToInt32(id);
         }
 
-        public void AgregarComponenteAComputadora(string codigoComputadora, string codigoComponente, int cantidad)
+        public void AgregarComponenteAComputadora(int idComputadora, string codigoComponente, int cantidad)
         {
             EjecutarSPNonQuery("sp_Computadoras_AgregarComponente", new Dictionary<string, object>
             {
-                { "@CodigoComputadora", codigoComputadora },
+                { "@IdComputadora", idComputadora },
                 { "@CodigoComponente", codigoComponente },
                 { "@Cantidad", cantidad }
             });
         }
 
-        public DataTable ObtenerComputadoraPorCodigo(string codigo) =>
-            EjecutarSP("sp_Computadoras_ObtenerPorCodigo", new Dictionary<string, object> { { "@Codigo", codigo } });
+        public DataTable ObtenerComputadoraPorId(int id) =>
+            EjecutarSP("sp_Computadoras_ObtenerPorId", new Dictionary<string, object> { { "@Id", id } });
 
-        public DataTable ObtenerComponentesDeComputadora(string codigo) =>
-            EjecutarSP("sp_Computadoras_ObtenerComponentes", new Dictionary<string, object> { { "@CodigoComputadora", codigo } });
+        public DataTable ObtenerComponentesDeComputadora(int id) =>
+            EjecutarSP("sp_Computadoras_ObtenerComponentes", new Dictionary<string, object> { { "@IdComputadora", id } });
 
-        public int AgregarVenta(string dniCliente, string codigoComputadora, DateTime fechaEntregaEstimada, string usuario)
+        public int AgregarVenta(string dniCliente, int idComputadora, DateTime fechaEntregaEstimada, string usuario)
         {
             object num = EjecutarSPEscalar("sp_Ventas_Agregar", new Dictionary<string, object>
             {
                 { "@DniCliente", dniCliente },
-                { "@CodigoComputadora", codigoComputadora },
+                { "@IdComputadora", idComputadora },
                 { "@FechaEntregaEstimada", fechaEntregaEstimada },
                 { "@UsuarioRegistro", (object)usuario ?? DBNull.Value }
             });

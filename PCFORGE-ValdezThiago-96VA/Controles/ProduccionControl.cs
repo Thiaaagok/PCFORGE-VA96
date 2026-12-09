@@ -1097,7 +1097,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             }
             try
             {
-                _ordenesBLL.AsignarLinea(_ordenPlan.NumeroOrden, linea.Nombre, dtpInicio.Value, txtResp.Text.Trim());
+                _ordenesBLL.AsignarLinea(_ordenPlan.NumeroOrden, linea.Id, dtpInicio.Value, txtResp.Text.Trim());
                 MostrarGrilla();
                 CargarOrdenes();
                 SeleccionarOrden(_ordenPlan.NumeroOrden);

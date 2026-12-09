@@ -14,29 +14,29 @@ namespace MPP
 
         public void GuardarComputadora(Computadora06AV pc)
         {
-            string nombreModelo = pc.ModeloOrigen != null && !string.IsNullOrEmpty(pc.ModeloOrigen.Nombre) ? pc.ModeloOrigen.Nombre : null;
-            pc.Codigo = _dal.AgregarComputadora(pc.Nombre, (int)pc.TipoConfiguracion, pc.PrecioTotal, nombreModelo);
+            int? idModelo = pc.ModeloOrigen != null && pc.ModeloOrigen.Id > 0 ? pc.ModeloOrigen.Id : (int?)null;
+            pc.Id = _dal.AgregarComputadora(pc.Nombre, (int)pc.TipoConfiguracion, pc.PrecioTotal, idModelo);
 
             foreach (var g in pc.Componentes.GroupBy(c => c.Codigo))
-                _dal.AgregarComponenteAComputadora(pc.Codigo, g.Key, g.Count());
+                _dal.AgregarComponenteAComputadora(pc.Id, g.Key, g.Count());
         }
 
-        public Computadora06AV ObtenerComputadora(string codigo)
+        public Computadora06AV ObtenerComputadora(int id)
         {
-            DataTable cab = _dal.ObtenerComputadoraPorCodigo(codigo);
+            DataTable cab = _dal.ObtenerComputadoraPorId(id);
             if (cab.Rows.Count == 0) return null;
             DataRow r = cab.Rows[0];
 
             var pc = new Computadora06AV
             {
-                Codigo = r["Codigo"].ToString(),
+                Id = Convert.ToInt32(r["Id"]),
                 Nombre = r["Nombre"] == DBNull.Value ? "" : r["Nombre"].ToString(),
                 TipoConfiguracion = (TipoConfiguracion06AV)Convert.ToInt32(r["TipoConfiguracion"]),
                 ModeloOrigen = MapearModeloOrigen(r),
                 PrecioPactado = MapearPrecioPactado(r)
             };
 
-            foreach (DataRow rc in _dal.ObtenerComponentesDeComputadora(codigo).Rows)
+            foreach (DataRow rc in _dal.ObtenerComponentesDeComputadora(id).Rows)
             {
                 int cantidad = rc.Table.Columns.Contains("Cantidad") && rc["Cantidad"] != DBNull.Value
                     ? Convert.ToInt32(rc["Cantidad"]) : 1;
@@ -60,17 +60,19 @@ namespace MPP
 
         /// <summary>
         /// Referencia liviana al modelo del catálogo (Id, Nombre, Descripción), o null
-        /// si el equipo es a medida. Tolera bases sin la columna NombreModelo
+        /// si el equipo es a medida. Tolera bases sin la columna IdModeloOrigen
         /// (script 35 sin correr): en ese caso el equipo simplemente no tiene modelo.
         /// </summary>
         private static ModeloEstandar06AV MapearModeloOrigen(DataRow r)
         {
             DataColumnCollection cols = r.Table.Columns;
-            if (!cols.Contains("NombreModelo") || r["NombreModelo"] == DBNull.Value) return null;
+            if (!cols.Contains("IdModeloOrigen") || r["IdModeloOrigen"] == DBNull.Value) return null;
 
             return new ModeloEstandar06AV
             {
-                Nombre = r["NombreModelo"].ToString(),
+                Id = Convert.ToInt32(r["IdModeloOrigen"]),
+                Nombre = cols.Contains("ModeloNombre") && r["ModeloNombre"] != DBNull.Value
+                    ? r["ModeloNombre"].ToString() : "",
                 Descripcion = cols.Contains("ModeloDescripcion") && r["ModeloDescripcion"] != DBNull.Value
                     ? r["ModeloDescripcion"].ToString() : ""
             };
@@ -80,7 +82,7 @@ namespace MPP
         {
             GuardarComputadora(venta.Computadora);
             venta.NumeroVenta = _dal.AgregarVenta(
-                venta.Cliente.Dni, venta.Computadora.Codigo, venta.FechaEntregaEstimada, venta.UsuarioRegistro);
+                venta.Cliente.Dni, venta.Computadora.Id, venta.FechaEntregaEstimada, venta.UsuarioRegistro);
             venta.Estado = EstadoVenta06AV.Pendiente;
         }
 
@@ -130,7 +132,7 @@ namespace MPP
             {
                 NumeroVenta = Convert.ToInt32(row["NumeroVenta"]),
                 Cliente = _clientes.ObtenerPorDni(row["DniCliente"].ToString()),
-                Computadora = ObtenerComputadora(row["CodigoComputadora"].ToString()),
+                Computadora = ObtenerComputadora(Convert.ToInt32(row["IdComputadora"])),
                 FechaVenta = Convert.ToDateTime(row["FechaVenta"]),
                 FechaEntregaEstimada = Convert.ToDateTime(row["FechaEntregaEstimada"]),
                 Estado = (EstadoVenta06AV)Convert.ToInt32(row["Estado"]),
@@ -146,6 +148,7 @@ namespace MPP
 
         private Pago06AV MapearPago(DataRow r) => new Pago06AV
         {
+            Id = Convert.ToInt32(r["Id"]),
             NumeroVenta = Convert.ToInt32(r["NumeroVenta"]),
             Tipo = (TipoPago06AV)Convert.ToInt32(r["Tipo"]),
             NumeroRecibo = r["NumeroRecibo"] == DBNull.Value ? "" : r["NumeroRecibo"].ToString(),

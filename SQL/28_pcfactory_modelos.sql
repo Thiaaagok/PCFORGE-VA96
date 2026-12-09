@@ -7,18 +7,19 @@
 
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'ModelosEstandar')
 CREATE TABLE ModelosEstandar (
-    Nombre      NVARCHAR(150) NOT NULL PRIMARY KEY,   -- PK natural: nombre del modelo (no se modifica)
+    Id          INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    Nombre      NVARCHAR(150) NOT NULL,
     Descripcion NVARCHAR(300) NULL
 );
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'ModeloEstandarComponentes')
 CREATE TABLE ModeloEstandarComponentes (
-    NombreModelo     NVARCHAR(150) NOT NULL,
+    IdModelo         INT          NOT NULL,
     CodigoComponente NVARCHAR(50) NOT NULL,
-    CONSTRAINT PK_ModeloComp PRIMARY KEY (NombreModelo, CodigoComponente),
-    CONSTRAINT FK_ModeloComp_Modelo FOREIGN KEY (NombreModelo)
-        REFERENCES ModelosEstandar(Nombre),
+    CONSTRAINT PK_ModeloComp PRIMARY KEY (IdModelo, CodigoComponente),
+    CONSTRAINT FK_ModeloComp_Modelo FOREIGN KEY (IdModelo)
+        REFERENCES ModelosEstandar(Id),
     CONSTRAINT FK_ModeloComp_Comp FOREIGN KEY (CodigoComponente)
         REFERENCES Componentes(Codigo)
 );
@@ -28,16 +29,16 @@ CREATE OR ALTER PROCEDURE sp_ModeloEstandar_ObtenerTodos
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT Nombre, Descripcion FROM ModelosEstandar ORDER BY Nombre;
+    SELECT Id, Nombre, Descripcion FROM ModelosEstandar ORDER BY Nombre;
 END
 GO
 
 CREATE OR ALTER PROCEDURE sp_ModeloEstandar_ObtenerComponentes
-    @NombreModelo NVARCHAR(150)
+    @IdModelo INT
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT CodigoComponente FROM ModeloEstandarComponentes WHERE NombreModelo = @NombreModelo;
+    SELECT CodigoComponente FROM ModeloEstandarComponentes WHERE IdModelo = @IdModelo;
 END
 GO
 
@@ -47,46 +48,47 @@ AS
 BEGIN
     SET NOCOUNT ON;
     INSERT INTO ModelosEstandar (Nombre, Descripcion) VALUES (@Nombre, @Descripcion);
+    SELECT CAST(SCOPE_IDENTITY() AS INT) AS NuevoId;
 END
 GO
 
 CREATE OR ALTER PROCEDURE sp_ModeloEstandar_Modificar
-    @Nombre NVARCHAR(150), @Descripcion NVARCHAR(300)
+    @Id INT, @Nombre NVARCHAR(150), @Descripcion NVARCHAR(300)
 AS
 BEGIN
     SET NOCOUNT ON;
-    UPDATE ModelosEstandar SET Descripcion = @Descripcion WHERE Nombre = @Nombre;
+    UPDATE ModelosEstandar SET Nombre = @Nombre, Descripcion = @Descripcion WHERE Id = @Id;
 END
 GO
 
 CREATE OR ALTER PROCEDURE sp_ModeloEstandar_Eliminar
-    @Nombre NVARCHAR(150)
+    @Id INT
 AS
 BEGIN
     SET NOCOUNT ON;
-    DELETE FROM ModeloEstandarComponentes WHERE NombreModelo = @Nombre;
-    DELETE FROM ModelosEstandar WHERE Nombre = @Nombre;
+    DELETE FROM ModeloEstandarComponentes WHERE IdModelo = @Id;
+    DELETE FROM ModelosEstandar WHERE Id = @Id;
 END
 GO
 
 CREATE OR ALTER PROCEDURE sp_ModeloEstandar_AgregarComponente
-    @NombreModelo NVARCHAR(150), @CodigoComponente NVARCHAR(50)
+    @IdModelo INT, @CodigoComponente NVARCHAR(50)
 AS
 BEGIN
     SET NOCOUNT ON;
     IF NOT EXISTS (SELECT 1 FROM ModeloEstandarComponentes
-                   WHERE NombreModelo = @NombreModelo AND CodigoComponente = @CodigoComponente)
-        INSERT INTO ModeloEstandarComponentes (NombreModelo, CodigoComponente)
-        VALUES (@NombreModelo, @CodigoComponente);
+                   WHERE IdModelo = @IdModelo AND CodigoComponente = @CodigoComponente)
+        INSERT INTO ModeloEstandarComponentes (IdModelo, CodigoComponente)
+        VALUES (@IdModelo, @CodigoComponente);
 END
 GO
 
 CREATE OR ALTER PROCEDURE sp_ModeloEstandar_QuitarComponentes
-    @NombreModelo NVARCHAR(150)
+    @IdModelo INT
 AS
 BEGIN
     SET NOCOUNT ON;
-    DELETE FROM ModeloEstandarComponentes WHERE NombreModelo = @NombreModelo;
+    DELETE FROM ModeloEstandarComponentes WHERE IdModelo = @IdModelo;
 END
 GO
 

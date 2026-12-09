@@ -4893,7 +4893,7 @@ IF OBJECT_ID(N'dbo.sp_Cotizacion_Registrar', N'P') IS NULL EXEC(N'CREATE PROCEDU
 GO
 CREATE OR ALTER PROCEDURE sp_Cotizacion_Registrar
     @Numero       NVARCHAR(30),
-    @IdProveedor  INT,
+    @IdProveedor    INT,
     @FechaLimite  DATE,
     @DniRepositor NVARCHAR(20),
     @Condiciones  NVARCHAR(500),

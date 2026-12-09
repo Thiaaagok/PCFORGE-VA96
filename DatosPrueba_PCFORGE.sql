@@ -7,7 +7,7 @@
      tablas de negocio (clientes, componentes, ventas, órdenes, compras,
      usuarios, roles, etc.). Los únicos UPDATE son sobre filas que el propio
      script acaba de insertar (número de recibo y número de serie, que se
-     arman a partir de las secuencias de numeración).
+     arman a partir del Id autonumérico).
    - Las ventas "activas" nuevas (pendientes, señadas o en producción) usan
      SOLO componentes nuevos, así el StockReservado de tus componentes
      actuales no cambia. Las ventas históricas (entregadas / anuladas) sí
@@ -319,13 +319,13 @@ INSERT INTO Proveedores (Nombre, Cuit, Email, Telefono, Direccion) VALUES
  (N'Hardware Patagonia SRL', N'30-66666666-6', N'pedidos@hwpatagonia.com.ar',   N'0299-448-6600', N'Av. Argentina 950, Neuquén'),
  (N'Nexo Informática SA',    N'30-77777777-7', N'comercial@nexoinfo.com.ar',    N'011-4300-7700', N'Av. Belgrano 1650, CABA');
 
-DECLARE @PInsumosSur NVARCHAR(20) = (SELECT Cuit FROM Proveedores WHERE Cuit = N'30-11111111-1'),
-        @PTecnoParts NVARCHAR(20) = (SELECT Cuit FROM Proveedores WHERE Cuit = N'30-22222222-2'),
-        @PDistNorte  NVARCHAR(20) = (SELECT Cuit FROM Proveedores WHERE Cuit = N'30-33333333-3'),
-        @PCompYA     NVARCHAR(20) = (SELECT Cuit FROM Proveedores WHERE Cuit = N'30-44444444-4'),
-        @PAndes      NVARCHAR(20) = (SELECT Cuit FROM Proveedores WHERE Cuit = N'30-55555555-5'),
-        @PPatagonia  NVARCHAR(20) = (SELECT Cuit FROM Proveedores WHERE Cuit = N'30-66666666-6'),
-        @PNexo       NVARCHAR(20) = (SELECT Cuit FROM Proveedores WHERE Cuit = N'30-77777777-7');
+DECLARE @PInsumosSur INT = (SELECT Id FROM Proveedores WHERE Cuit = N'30-11111111-1'),
+        @PTecnoParts INT = (SELECT Id FROM Proveedores WHERE Cuit = N'30-22222222-2'),
+        @PDistNorte  INT = (SELECT Id FROM Proveedores WHERE Cuit = N'30-33333333-3'),
+        @PCompYA     INT = (SELECT Id FROM Proveedores WHERE Cuit = N'30-44444444-4'),
+        @PAndes      INT = (SELECT Id FROM Proveedores WHERE Cuit = N'30-55555555-5'),
+        @PPatagonia  INT = (SELECT Id FROM Proveedores WHERE Cuit = N'30-66666666-6'),
+        @PNexo       INT = (SELECT Id FROM Proveedores WHERE Cuit = N'30-77777777-7');
 
 -- 3.4 Líneas de ensamblaje (ocupadas por órdenes en curso: Disponible = 0) -------
 INSERT INTO LineasEnsamblaje (Nombre, Descripcion, Disponible) VALUES
@@ -357,8 +357,8 @@ WHERE  c.Codigo IN (SELECT Codigo FROM #Comp)
 INSERT INTO ModelosEstandar (Nombre, Descripcion)
 SELECT Nombre, Descripcion FROM #Modelo;
 
-INSERT INTO ModeloEstandarComponentes (NombreModelo, CodigoComponente)
-SELECT m.Nombre, mc.Codigo
+INSERT INTO ModeloEstandarComponentes (IdModelo, CodigoComponente)
+SELECT m.Id, mc.Codigo
 FROM   #ModeloComp mc JOIN ModelosEstandar m ON m.Nombre = mc.Modelo;
 
 -- 3.8 Ventas, computadoras, pagos y órdenes de producción ---------------------------
@@ -368,8 +368,8 @@ DECLARE @Clave NVARCHAR(10), @Dni NVARCHAR(20), @Modelo NVARCHAR(150), @FechaVen
         @OpFecha DATETIME, @OpEstado INT, @Linea NVARCHAR(100), @Inicio DATE,
         @CcFecha DATETIME, @CcDrivers BIT, @CcObs NVARCHAR(500),
         @SaldoFecha DATETIME, @SaldoForma INT, @SaldoRef NVARCHAR(100),
-        @NombreModelo NVARCHAR(150), @Total DECIMAL(12,2), @Sena DECIMAL(12,2), @CodigoPc NVARCHAR(20), @NumVenta INT,
-        @NumOrden INT, @NombreLinea NVARCHAR(100), @NroRecibo INT, @Entrega DATE, @Cierre DATETIME;
+        @IdModelo INT, @Total DECIMAL(12,2), @Sena DECIMAL(12,2), @IdPc INT, @NumVenta INT,
+        @NumOrden INT, @IdLinea INT, @IdPago INT, @Entrega DATE, @Cierre DATETIME;
 
 DECLARE cVentas CURSOR LOCAL FAST_FORWARD FOR
     SELECT Clave FROM #Venta ORDER BY FechaVenta;
@@ -387,11 +387,11 @@ BEGIN
 
     -- Componentes de la computadora (modelo estándar o configurable)
     DELETE FROM @Lista;
-    SET @NombreModelo = NULL;
+    SET @IdModelo = NULL;
     IF @Modelo IS NOT NULL
     BEGIN
-        SELECT @NombreModelo = MIN(Nombre) FROM ModelosEstandar WHERE Nombre = @Modelo;
-        INSERT INTO @Lista (Codigo) SELECT CodigoComponente FROM ModeloEstandarComponentes WHERE NombreModelo = @NombreModelo;
+        SELECT @IdModelo = MIN(Id) FROM ModelosEstandar WHERE Nombre = @Modelo;
+        INSERT INTO @Lista (Codigo) SELECT CodigoComponente FROM ModeloEstandarComponentes WHERE IdModelo = @IdModelo;
     END
     ELSE
         INSERT INTO @Lista (Codigo) SELECT Codigo FROM #VentaComp WHERE Clave = @Clave;
@@ -400,38 +400,38 @@ BEGIN
     SET @Sena    = ROUND(@Total * 0.5, 2);
     SET @Entrega = CAST(DATEADD(DAY, 15, @FechaVenta) AS DATE);
 
-    SET @CodigoPc = N'PC-' + RIGHT(N'000000' + CAST(NEXT VALUE FOR Seq_NumeroComputadora AS NVARCHAR(10)), 6);
-    INSERT INTO Computadoras (Codigo, Nombre, TipoConfiguracion, PrecioTotal, NombreModelo)
-    VALUES (@CodigoPc, ISNULL(@Modelo, N'Configurable'), CASE WHEN @Modelo IS NULL THEN 1 ELSE 0 END, @Total, @NombreModelo);
+    INSERT INTO Computadoras (Nombre, TipoConfiguracion, PrecioTotal, IdModeloOrigen)
+    VALUES (ISNULL(@Modelo, N'Configurable'), CASE WHEN @Modelo IS NULL THEN 1 ELSE 0 END, @Total, @IdModelo);
+    SET @IdPc = CAST(SCOPE_IDENTITY() AS INT);
 
-    INSERT INTO ComputadoraComponentes (CodigoComputadora, CodigoComponente, Cantidad)
-    SELECT @CodigoPc, Codigo, 1 FROM @Lista;
+    INSERT INTO ComputadoraComponentes (IdComputadora, CodigoComponente, Cantidad)
+    SELECT @IdPc, Codigo, 1 FROM @Lista;
 
-    SET @NumVenta = NEXT VALUE FOR Seq_NumeroVenta;
-    INSERT INTO Ventas (NumeroVenta, DniCliente, CodigoComputadora, FechaVenta, FechaEntregaEstimada, Estado, UsuarioRegistro)
-    VALUES (@NumVenta, @Dni, @CodigoPc, @FechaVenta, @Entrega, @EstadoVenta, @Recepcionista);
+    INSERT INTO Ventas (DniCliente, IdComputadora, FechaVenta, FechaEntregaEstimada, Estado, UsuarioRegistro)
+    VALUES (@Dni, @IdPc, @FechaVenta, @Entrega, @EstadoVenta, @Recepcionista);
+    SET @NumVenta = CAST(SCOPE_IDENTITY() AS INT);
 
     -- Seña (CU "Registrar seña y emitir recibo")
     IF @SenaFecha IS NOT NULL
     BEGIN
-        SET @NroRecibo = NEXT VALUE FOR Seq_NumeroRecibo;
-        INSERT INTO Pagos (NumeroRecibo, NumeroVenta, Tipo, Monto, FormaPago, Referencia, Fecha, Usuario)
-        VALUES (N'REC-' + RIGHT(N'00000000' + CAST(@NroRecibo AS NVARCHAR(10)), 8), @NumVenta, 0, @Sena, @SenaForma, ISNULL(@SenaRef, N''), @SenaFecha, @Recepcionista);
+        INSERT INTO Pagos (NumeroVenta, Tipo, NumeroRecibo, Monto, FormaPago, Referencia, Fecha, Usuario)
+        VALUES (@NumVenta, 0, NULL, @Sena, @SenaForma, ISNULL(@SenaRef, N''), @SenaFecha, @Recepcionista);
+        SET @IdPago = CAST(SCOPE_IDENTITY() AS INT);
+        UPDATE Pagos SET NumeroRecibo = N'REC-' + RIGHT(N'00000000' + CAST(@IdPago AS NVARCHAR(10)), 8) WHERE Id = @IdPago;
     END
 
     -- Orden de producción
     IF @OpFecha IS NOT NULL
     BEGIN
-        SET @NombreLinea = (SELECT MIN(Nombre) FROM LineasEnsamblaje WHERE Nombre = @Linea);
+        SET @IdLinea = (SELECT MIN(Id) FROM LineasEnsamblaje WHERE Nombre = @Linea);
         SET @Cierre  = CASE WHEN @OpEstado IN (3, 4) THEN DATEADD(MINUTE, 2, @CcFecha) END;
 
-        SET @NumOrden = NEXT VALUE FOR Seq_NumeroOrden;
-        INSERT INTO OrdenesProduccion (NumeroOrden, NumeroVenta, FechaRegistro, FechaEntregaEstimada, Estado, NombreLinea, FechaInicioPrevista,
+        INSERT INTO OrdenesProduccion (NumeroVenta, FechaRegistro, FechaEntregaEstimada, Estado, IdLinea, FechaInicioPrevista,
                                        ResponsableTecnico, NumeroSerie, FechaCierre,
                                        CcEncendido, CcConexiones, CcSistemaOperativo, CcDrivers,
                                        CcObservaciones, CcFecha, CcResponsable)
-        VALUES (@NumOrden, @NumVenta, @OpFecha, @Entrega, @OpEstado, @NombreLinea, @Inicio,
-                CASE WHEN @NombreLinea IS NULL THEN NULL ELSE @Tecnico END, NULL, @Cierre,
+        VALUES (@NumVenta, @OpFecha, @Entrega, @OpEstado, @IdLinea, @Inicio,
+                CASE WHEN @IdLinea IS NULL THEN NULL ELSE @Tecnico END, NULL, @Cierre,
                 CASE WHEN @CcFecha IS NULL THEN 0 ELSE 1 END,
                 CASE WHEN @CcFecha IS NULL THEN 0 ELSE 1 END,
                 CASE WHEN @CcFecha IS NULL THEN 0 ELSE 1 END,
@@ -439,6 +439,7 @@ BEGIN
                 CASE WHEN @CcFecha IS NULL THEN NULL ELSE ISNULL(@CcObs, N'') END,
                 @CcFecha,
                 CASE WHEN @CcFecha IS NULL THEN NULL ELSE @Tecnico END);
+        SET @NumOrden = CAST(SCOPE_IDENTITY() AS INT);
 
         IF @OpEstado IN (3, 4)
             UPDATE OrdenesProduccion
@@ -449,9 +450,10 @@ BEGIN
     -- Saldo final y factura (CU "Entregar computadora")
     IF @SaldoFecha IS NOT NULL
     BEGIN
-        SET @NroRecibo = NEXT VALUE FOR Seq_NumeroRecibo;
-        INSERT INTO Pagos (NumeroRecibo, NumeroVenta, Tipo, Monto, FormaPago, Referencia, Fecha, Usuario)
-        VALUES (N'FAC-' + RIGHT(N'00000000' + CAST(@NroRecibo AS NVARCHAR(10)), 8), @NumVenta, 1, @Total - @Sena, @SaldoForma, ISNULL(@SaldoRef, N''), @SaldoFecha, @Recepcionista);
+        INSERT INTO Pagos (NumeroVenta, Tipo, NumeroRecibo, Monto, FormaPago, Referencia, Fecha, Usuario)
+        VALUES (@NumVenta, 1, NULL, @Total - @Sena, @SaldoForma, ISNULL(@SaldoRef, N''), @SaldoFecha, @Recepcionista);
+        SET @IdPago = CAST(SCOPE_IDENTITY() AS INT);
+        UPDATE Pagos SET NumeroRecibo = N'FAC-' + RIGHT(N'00000000' + CAST(@IdPago AS NVARCHAR(10)), 8) WHERE Id = @IdPago;
     END
 
     FETCH NEXT FROM cVentas INTO @Clave;
@@ -473,13 +475,13 @@ VALUES (@OC, '2026-09-20', @DniRepositor, 2, '2026-09-19T14:20:00');
 INSERT INTO OrdenCompraDetalle (IdOrdenCompra, CodigoComponente, Cantidad) VALUES (@OC, N'RAM-003', 10), (@OC, N'SSD-002', 15);
 
 SET @CO = N'CO-20260916103015220';
-INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
+INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
 VALUES (@CO, @OC, @PAndes, 1, 1880.00, N'Entrega en 72 h. Pago a 30 días.', '2026-09-16T10:30:15', @DniGerenteCom);
 INSERT INTO PedidoCotizacionDetalle (NumeroCotizacion, CodigoComponente, Cantidad, PrecioUnitario)
 VALUES (@CO, N'RAM-003', 10, 128.00), (@CO, N'SSD-002', 15, 40.00);
 
 SET @CO = N'CO-20260916110508731';
-INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
+INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
 VALUES (@CO, @OC, @PTecnoParts, 2, 1980.00, N'Entrega en 5 días hábiles. Pago contado.', '2026-09-16T11:05:08', @DniGerenteCom);
 INSERT INTO PedidoCotizacionDetalle (NumeroCotizacion, CodigoComponente, Cantidad, PrecioUnitario)
 VALUES (@CO, N'RAM-003', 10, 135.00), (@CO, N'SSD-002', 15, 42.00);
@@ -496,7 +498,7 @@ VALUES (@OC, '2026-10-02', @DniRepositor, 3, NULL);
 INSERT INTO OrdenCompraDetalle (IdOrdenCompra, CodigoComponente, Cantidad) VALUES (@OC, N'COOL-002', 6), (@OC, N'GPU-003', 4);
 
 SET @CO = N'CO-20260922120031906';
-INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
+INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
 VALUES (@CO, @OC, @PCompYA, 1, 3048.00, N'Las placas de video se entregan en una segunda tanda.', '2026-09-22T12:00:31', @DniGerenteCom);
 INSERT INTO PedidoCotizacionDetalle (NumeroCotizacion, CodigoComponente, Cantidad, PrecioUnitario)
 VALUES (@CO, N'COOL-002', 6, 118.00), (@CO, N'GPU-003', 4, 585.00);
@@ -513,13 +515,13 @@ VALUES (@OC, '2026-10-05', @DniRepositor, 1, NULL);
 INSERT INTO OrdenCompraDetalle (IdOrdenCompra, CodigoComponente, Cantidad) VALUES (@OC, N'PSU-003', 12), (@OC, N'GAB-003', 10);
 
 SET @CO = N'CO-20260925110002415';
-INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
+INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
 VALUES (@CO, @OC, @PInsumosSur, 1, 920.00, N'Entrega en 4 días hábiles. Pago a 15 días.', '2026-09-25T11:00:02', @DniGerenteCom);
 INSERT INTO PedidoCotizacionDetalle (NumeroCotizacion, CodigoComponente, Cantidad, PrecioUnitario)
 VALUES (@CO, N'PSU-003', 12, 40.00), (@CO, N'GAB-003', 10, 44.00);
 
 SET @CO = N'CO-20260925114027803';
-INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
+INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
 VALUES (@CO, @OC, @PDistNorte, 2, 982.00, N'Entrega en 7 días. Flete a cargo del comprador.', '2026-09-25T11:40:27', @DniGerenteCom);
 INSERT INTO PedidoCotizacionDetalle (NumeroCotizacion, CodigoComponente, Cantidad, PrecioUnitario)
 VALUES (@CO, N'PSU-003', 12, 43.50), (@CO, N'GAB-003', 10, 46.00);
@@ -531,13 +533,13 @@ VALUES (@OC, '2026-10-10', @DniRepositor, 0, NULL);
 INSERT INTO OrdenCompraDetalle (IdOrdenCompra, CodigoComponente, Cantidad) VALUES (@OC, N'SSD-003', 10), (@OC, N'GPU-004', 6);
 
 SET @CO = N'CO-20260929121044150';
-INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
+INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
 VALUES (@CO, @OC, @PPatagonia, 0, 2952.00, N'Entrega en 5 días hábiles. Pago a 30 días.', '2026-09-29T12:10:44', NULL);
 INSERT INTO PedidoCotizacionDetalle (NumeroCotizacion, CodigoComponente, Cantidad, PrecioUnitario)
 VALUES (@CO, N'SSD-003', 10, 138.00), (@CO, N'GPU-004', 6, 262.00);
 
 SET @CO = N'CO-20260929153009281';
-INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
+INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador)
 VALUES (@CO, @OC, @PNexo, 0, 2958.00, N'Entrega en 48 h en CABA y GBA. Pago contado con 3% de descuento.', '2026-09-29T15:30:09', NULL);
 INSERT INTO PedidoCotizacionDetalle (NumeroCotizacion, CodigoComponente, Cantidad, PrecioUnitario)
 VALUES (@CO, N'SSD-003', 10, 135.00), (@CO, N'GPU-004', 6, 268.00);
@@ -574,9 +576,9 @@ SELECT v.NumeroVenta, v.FechaVenta, c.Apellido + N', ' + c.Nombre AS Cliente, pc
        l.Nombre AS Linea, op.NumeroSerie
 FROM   Ventas v
        JOIN Clientes c ON c.Dni = v.DniCliente
-       JOIN Computadoras pc ON pc.Codigo = v.CodigoComputadora
+       JOIN Computadoras pc ON pc.Id = v.IdComputadora
        LEFT JOIN OrdenesProduccion op ON op.NumeroVenta = v.NumeroVenta
-       LEFT JOIN LineasEnsamblaje l ON l.Nombre = op.NombreLinea
+       LEFT JOIN LineasEnsamblaje l ON l.Id = op.IdLinea
 ORDER  BY v.NumeroVenta;
 
 SELECT Codigo, Descripcion, Stock, StockMinimo, StockReservado, Stock - StockReservado AS Libre,

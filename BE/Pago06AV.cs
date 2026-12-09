@@ -4,6 +4,7 @@ namespace BE
 {
     public class Pago06AV
     {
+        public int Id { get; set; }
         public int NumeroVenta { get; set; }
         public TipoPago06AV Tipo { get; set; }
         public string NumeroRecibo { get; set; }

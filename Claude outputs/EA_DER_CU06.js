@@ -11,14 +11,14 @@ var ESCALA = 1.532;        // coordenadas medidas sobre la captura -> tamano rea
 
 // c: "Nombre:TIPO(largo):flags"  (N = not null, P = PK, F = FK)    pos: [izq, arriba, der, abajo]
 var T = {
- LineasEnsamblaje: { pos: [27,39,222,168], c: ["Descripcion:NVARCHAR(200):","Disponible:BIT:N","Nombre:NVARCHAR(100):NP"] },
- OrdenesProduccion: { pos: [392,39,710,373], c: ["NumeroOrden:INT:NP","NumeroVenta:INT:NF","FechaRegistro:DATETIME:N","FechaEntregaEstimada:DATE:N","Estado:INT:N","NombreLinea:NVARCHAR(100):F","FechaInicioPrevista:DATE:","ResponsableTecnico:NVARCHAR(150):","NumeroSerie:NVARCHAR(50):","FechaCierre:DATETIME:","CcEncendido:BIT:N","CcConexiones:BIT:N","CcSistemaOperativo:BIT:N","CcDrivers:BIT:N","CcObservaciones:NVARCHAR(500):","CcFecha:DATETIME:","CcResponsable:NVARCHAR(150):"] },
- Ventas: { pos: [838,102,1107,390], c: ["Estado:INT:N","FechaEntregaEstimada:DATE:N","FechaVenta:DATETIME:N","UsuarioRegistro:NVARCHAR(150):N","DniCliente:NVARCHAR(20):NF","CodigoComputadora:NVARCHAR(20):NF","NumeroVenta:INT:NP"] },
- Computadoras: { pos: [1343,155,1574,396], c: ["Nombre:NVARCHAR(150):N","PrecioTotal:DECIMAL(12,2):N","TipoConfiguracion:INT:N","Codigo:NVARCHAR(20):NP","NombreModelo:NVARCHAR(150):NF"] },
- ComputadoraComponentes: { pos: [1836,181,2143,369], c: ["Cantidad:INT:N","CodigoComponente:NVARCHAR(50):NF","CodigoComputadora:NVARCHAR(20):NF"] },
+ LineasEnsamblaje: { pos: [27,39,222,168], c: ["Id:INT:NP","Nombre:NVARCHAR(100):N","Descripcion:NVARCHAR(200):","Disponible:BIT:N"] },
+ OrdenesProduccion: { pos: [392,39,710,373], c: ["NumeroOrden:INT:NP","NumeroVenta:INT:NF","FechaRegistro:DATETIME:N","FechaEntregaEstimada:DATE:N","Estado:INT:N","IdLinea:INT:F","FechaInicioPrevista:DATE:","ResponsableTecnico:NVARCHAR(150):","NumeroSerie:NVARCHAR(50):","FechaCierre:DATETIME:","CcEncendido:BIT:N","CcConexiones:BIT:N","CcSistemaOperativo:BIT:N","CcDrivers:BIT:N","CcObservaciones:NVARCHAR(500):","CcFecha:DATETIME:","CcResponsable:NVARCHAR(150):"] },
+ Ventas: { pos: [838,102,1107,390], c: ["Estado:INT:N","FechaEntregaEstimada:DATE:N","FechaVenta:DATETIME:N","UsuarioRegistro:NVARCHAR(150):N","DniCliente:NVARCHAR(20):NF","IdComputadora:INT:NF","NumeroVenta:INT:NP"] },
+ Computadoras: { pos: [1343,155,1574,396], c: ["Nombre:NVARCHAR(150):N","PrecioTotal:DECIMAL(12,2):N","TipoConfiguracion:INT:N","Id:INT:NP","IdModeloOrigen:INT:NF"] },
+ ComputadoraComponentes: { pos: [1836,181,2143,369], c: ["Cantidad:INT:N","CodigoComponente:NVARCHAR(50):NF","IdComputadora:INT:NF"] },
  Componentes: { pos: [2317,307,2549,588], c: ["Bit_Lo_Bo:BIT:N","Descripcion:NVARCHAR(200):N","Marca:NVARCHAR(100):N","Modelo:NVARCHAR(100):N","PrecioUnitario:DECIMAL(12,2):N","Stock:INT:N","StockMinimo:INT:N","StockReservado:INT:N","Tipo:INT:N","Codigo:NVARCHAR(50):NP"] },
- ModelosEstandar: { pos: [944,438,1101,610], c: ["Descripcion:NVARCHAR(300):N","Nombre:NVARCHAR(150):NP"] },
- ModeloEstandarComponentes: { pos: [1652,443,1975,616], c: ["CodigoComponente:NVARCHAR(50):NF","NombreModelo:NVARCHAR(150):NF"] },
+ ModelosEstandar: { pos: [944,438,1101,610], c: ["Descripcion:NVARCHAR(300):N","Nombre:NVARCHAR(150):N","Id:INT:NP"] },
+ ModeloEstandarComponentes: { pos: [1652,443,1975,616], c: ["CodigoComponente:NVARCHAR(50):NF","IdModelo:INT:NF"] },
  DigitoVerificador06AV: { pos: [27,521,249,638], c: ["Tabla:VARCHAR(50):NP","DVV:VARCHAR(255):","DVH:VARCHAR(255):"] },
  Bitacora06AV: { pos: [348,521,570,701], c: ["Id:VARCHAR(30):NP","Categoria:VARCHAR(50):N","Codigo:VARCHAR(50):N","Criticidad:VARCHAR(50):N","Descripcion:VARCHAR(500):N","Fecha:DATETIME:N","Modulo:VARCHAR(50):N","UsuarioDni:VARCHAR(8):N"] }
 };
@@ -29,15 +29,15 @@ var CON_PK = ["LineasEnsamblaje", "OrdenesProduccion", "Ventas", "Computadoras",
 
 // [hija, columna, padre, cardHija, cardPadre]
 var R = [
- ["OrdenesProduccion","NombreLinea","LineasEnsamblaje","0..*","0..1"],
+ ["OrdenesProduccion","IdLinea","LineasEnsamblaje","0..*","0..1"],
  ["OrdenesProduccion","NumeroVenta","Ventas","0..1","1"],
  ["Ventas","DniCliente","Clientes","0..*","1"],
- ["Ventas","CodigoComputadora","Computadoras","0..*","1"],
- ["Computadoras","NombreModelo","ModelosEstandar","0..*","1"],
+ ["Ventas","IdComputadora","Computadoras","0..*","1"],
+ ["Computadoras","IdModeloOrigen","ModelosEstandar","0..*","1"],
  ["ComputadoraComponentes","CodigoComponente","Componentes","0..*","1"],
- ["ComputadoraComponentes","CodigoComputadora","Computadoras","1..*","1"],
+ ["ComputadoraComponentes","IdComputadora","Computadoras","1..*","1"],
  ["ModeloEstandarComponentes","CodigoComponente","Componentes","0..*","1"],
- ["ModeloEstandarComponentes","NombreModelo","ModelosEstandar","0..*","1"]
+ ["ModeloEstandarComponentes","IdModelo","ModelosEstandar","0..*","1"]
 ];
 
 var ELEM = {};
@@ -103,9 +103,9 @@ function crearTabla(pkg, nombre) {
     e.Attributes.Refresh();
 
     if (nombre == "ComputadoraComponentes") {
-        operacion(e, "PK_" + nombre, "", [columna(nombre, "CodigoComputadora"), columna(nombre, "CodigoComponente")]);
+        operacion(e, "PK_" + nombre, "", [columna(nombre, "IdComputadora"), columna(nombre, "CodigoComponente")]);
     } else if (nombre == "ModeloEstandarComponentes") {
-        operacion(e, "PK_" + nombre, "", [columna(nombre, "NombreModelo"), columna(nombre, "CodigoComponente")]);
+        operacion(e, "PK_" + nombre, "", [columna(nombre, "IdModelo"), columna(nombre, "CodigoComponente")]);
     } else if (esta(SUELTAS, nombre)) {
         operacion(e, "PK_" + nombre, "", []);
     }

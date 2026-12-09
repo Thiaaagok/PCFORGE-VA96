@@ -606,7 +606,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
                 .ToList();
 
             List<Proveedor06AV> proveedores;
-            List<string> conPedido;
+            List<int> conPedido;
             try
             {
                 proveedores = _proveedoresBLL.ObtenerActivos();
@@ -643,7 +643,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             if (_pedidoEnArmado == null || armada?.Proveedor == null) return;
             try
             {
-                var pedido = _bll.RegistrarPedidoCotizacion(armada.Proveedor.Cuit, armada.Precios, _pedidoEnArmado.FechaLimite,
+                var pedido = _bll.RegistrarPedidoCotizacion(armada.Proveedor.Id, armada.Precios, _pedidoEnArmado.FechaLimite,
                                                             armada.Condiciones, UsuarioSesion06AV.Instancia().UsuarioActual);
                 _pedidoEnArmado = null;
                 ConfirmacionForm.MostrarInfo(
@@ -665,8 +665,8 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
                 {
                     var proveedores = _proveedoresBLL.ObtenerActivos();
                     var creado = f.ProveedorCreado == null ? null
-                        : proveedores.FirstOrDefault(p => p.Cuit == f.ProveedorCreado.Cuit);
-                    cotizador.RecargarProveedores(proveedores, creado?.Cuit);
+                        : proveedores.FirstOrDefault(p => p.Id == f.ProveedorCreado.Id || p.Cuit == f.ProveedorCreado.Cuit);
+                    cotizador.RecargarProveedores(proveedores, creado?.Id);
                 }
                 catch (Exception ex) { MostrarError(ex.Message); }
             }

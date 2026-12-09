@@ -28,10 +28,10 @@ namespace Instalador
         };
 
         private const string CircuitoCompras =
-            "DECLARE @prov NVARCHAR(20), @n INT, @x XML, @dni NVARCHAR(20) = (SELECT TOP 1 Dni FROM Usuarios WHERE Login = 'admin'); " +
+            "DECLARE @prov INT, @n INT, @x XML, @dni NVARCHAR(20) = (SELECT TOP 1 Dni FROM Usuarios WHERE Login = 'admin'); " +
             "INSERT INTO Proveedores (Nombre, Cuit, Email, Telefono, Direccion) " +
             "VALUES (N'Proveedor de prueba', N'20-99999999-7', N'prueba@pcforge.test', N'0', N'-'); " +
-            "SET @prov = N'20-99999999-7'; " +
+            "SET @prov = SCOPE_IDENTITY(); " +
             "SET @x = (SELECT TOP 2 Codigo AS [@c], 2 AS [@q], 10.50 AS [@p] FROM Componentes ORDER BY Codigo " +
             "FOR XML PATH('d'), ROOT('detalle'), TYPE); " +
             "EXEC sp_Cotizacion_Registrar N'COT-TEST', @prov, '2030-01-01', " +
@@ -41,7 +41,7 @@ namespace Instalador
 
         private const string CircuitoComprasConsistente =
             "IF NOT EXISTS (SELECT 1 FROM OrdenesCompra o JOIN PedidosCotizacion p ON p.IdOrdenCompra = o.Id " +
-            "WHERE o.Id = N'OC-TEST' AND o.Estado = 1 AND o.CuitProveedor = p.CuitProveedor " +
+            "WHERE o.Id = N'OC-TEST' AND o.Estado = 1 AND o.IdProveedor = p.IdProveedor " +
             "AND o.DniRepositor = p.DniRepositor) " +
             "OR (SELECT COUNT(*) FROM OrdenCompraDetalle WHERE IdOrdenCompra = N'OC-TEST') <> " +
             "(SELECT COUNT(*) FROM PedidoCotizacionDetalle WHERE NumeroCotizacion = N'COT-TEST') " +

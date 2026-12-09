@@ -13,7 +13,7 @@ namespace BE
     /// </summary>
     public class ComponenteHistorico06AV
     {
-        // Clave primaria natural compuesta: (CodigoComponente, Fecha, Hora).
+        public int IdHistorico { get; set; }
         public string CodigoComponente { get; set; }
 
         public DateTime Fecha { get; set; }

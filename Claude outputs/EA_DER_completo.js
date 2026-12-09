@@ -18,24 +18,24 @@ var ESCALA = 1.7092;       // coordenadas medidas sobre la imagen -> tama\u00f1o
 // fk / pk: "Nombre:tipoParametro"
 // pos: [izquierda, arriba, derecha, abajo]
 var T = {
- LineasEnsamblaje: { col: "A", pos: [290,80,455,194], c: ["Descripcion:nvarchar:","Disponible:bit:N","Nombre:nvarchar:NP"],
-   op: ["PK_LineasEnsamblaje"], pk: ["PK_LineasEnsamblaje:nvarchar"] },
- OrdenesProduccion: { col: "A", pos: [545,35,725,327], c: ["CcConexiones:bit:N","CcDrivers:bit:N","CcEncendido:bit:N","CcFecha:datetime:N","CcObservaciones:nvarchar:N","CcResponsable:nvarchar:N","CcSistemaOperativo:bit:N","Estado:int:N","FechaCierre:datetime:N","FechaEntregaEstimada:date:N","FechaInicioPrevista:date:N","FechaRegistro:datetime:N","NumeroSerie:nvarchar:N","ResponsableTecnico:nvarchar:N","NombreLinea:nvarchar:F","NumeroOrden:int:NP","NumeroVenta:int:NF"],
-   op: ["PK_OrdenesProduccion","UQ_OrdenesProduccion_NumeroVenta"], fk: ["FK_OrdenesProduccion_LineasEnsamblaje:nvarchar","FK_OrdenesProduccion_Ventas:int"], pk: ["PK_OrdenesProduccion:int"] },
+ LineasEnsamblaje: { col: "A", pos: [290,80,455,194], c: ["Descripcion:nvarchar:","Disponible:bit:N","Nombre:nvarchar:N","Id:int:NP"],
+   op: ["PK_LineasEnsamblaje"], pk: ["PK_LineasEnsamblaje:int"] },
+ OrdenesProduccion: { col: "A", pos: [545,35,725,327], c: ["CcConexiones:bit:N","CcDrivers:bit:N","CcEncendido:bit:N","CcFecha:datetime:N","CcObservaciones:nvarchar:N","CcResponsable:nvarchar:N","CcSistemaOperativo:bit:N","Estado:int:N","FechaCierre:datetime:N","FechaEntregaEstimada:date:N","FechaInicioPrevista:date:N","FechaRegistro:datetime:N","NumeroSerie:nvarchar:N","ResponsableTecnico:nvarchar:N","IdLinea:int:F","NumeroOrden:int:NP","NumeroVenta:int:NF"],
+   op: ["PK_OrdenesProduccion","UQ_OrdenesProduccion_NumeroVenta"], fk: ["FK_OrdenesProduccion_LineasEnsamblaje:int","FK_OrdenesProduccion_Ventas:int"], pk: ["PK_OrdenesProduccion:int"] },
  Clientes: { col: "A", pos: [35,309,126,443], c: ["Apellido:nvarchar:N","Direccion:nvarchar:N","Nombre:nvarchar:N","Telefono:nvarchar:N","Dni:nvarchar:NP"],
    op: ["PK_Clientes"], pk: ["PK_Clientes:nvarchar"] },
- Pagos: { col: "A", pos: [24,454,138,653], c: ["Fecha:datetime:N","FormaPago:int:N","Monto:decimal:N","Referencia:nvarchar:N","Tipo:int:N","Usuario:nvarchar:N","NumeroVenta:int:NF","NumeroRecibo:nvarchar:NP"],
-   op: ["PK_Pagos"], fk: ["FK_Pagos_Ventas:int"], pk: ["PK_Pagos:nvarchar"] },
- Ventas: { col: "A", pos: [282,325,459,514], c: ["Estado:int:N","FechaEntregaEstimada:date:N","FechaVenta:datetime:N","UsuarioRegistro:nvarchar:N","DniCliente:nvarchar:NF","CodigoComputadora:nvarchar:NF","NumeroVenta:int:NP"],
-   op: ["PK_Ventas"], fk: ["FK_Ventas_Clientes:nvarchar","FK_Ventas_Computadoras:nvarchar"], pk: ["PK_Ventas:int"] },
- Computadoras: { col: "A", pos: [614,360,766,518], c: ["Nombre:nvarchar:N","PrecioTotal:decimal:N","TipoConfiguracion:int:N","Codigo:nvarchar:NP","NombreModelo:nvarchar:NF"],
-   op: ["PK_Computadoras"], fk: ["FK_Computadoras_ModelosEstandar:nvarchar"], pk: ["PK_Computadoras:nvarchar"] },
- ModelosEstandar: { col: "A", pos: [352,545,455,659], c: ["Descripcion:nvarchar:N","Nombre:nvarchar:NP"],
-   op: ["PK_ModelosEstandar"], pk: ["PK_ModelosEstandar:nvarchar"] },
- ModeloEstandarComponentes: { col: "A", pos: [817,549,1029,663], c: ["CodigoComponente:nvarchar:NF","NombreModelo:nvarchar:NF"],
-   op: ["PK_ModeloEstandarComponentes/2"], fk: ["FK_ModeloEstandarComponentes_Componentes:nvarchar","FK_ModeloEstandarComponentes_ModelosEstandar:nvarchar"] },
- ComputadoraComponentes: { col: "A", pos: [938,377,1140,501], c: ["Cantidad:int:N","CodigoComponente:nvarchar:NF","CodigoComputadora:nvarchar:NF"],
-   op: ["PK_ComputadoraComponentes/2"], fk: ["FK_ComputadoraComponentes_Componentes:nvarchar","FK_ComputadoraComponentes_Computadoras:nvarchar"] },
+ Pagos: { col: "A", pos: [24,454,138,653], c: ["Fecha:datetime:N","FormaPago:int:N","Monto:decimal:N","NumeroRecibo:nvarchar:N","Referencia:nvarchar:N","Tipo:int:N","Usuario:nvarchar:N","Id:int:NP","NumeroVenta:int:NF"],
+   op: ["PK_Pagos"], fk: ["FK_Pagos_Ventas:int"], pk: ["PK_Pagos:int"] },
+ Ventas: { col: "A", pos: [282,325,459,514], c: ["Estado:int:N","FechaEntregaEstimada:date:N","FechaVenta:datetime:N","UsuarioRegistro:nvarchar:N","DniCliente:nvarchar:NF","IdComputadora:int:NF","NumeroVenta:int:NP"],
+   op: ["PK_Ventas"], fk: ["FK_Ventas_Clientes:nvarchar","FK_Ventas_Computadoras:int"], pk: ["PK_Ventas:int"] },
+ Computadoras: { col: "A", pos: [614,360,766,518], c: ["Nombre:nvarchar:N","PrecioTotal:decimal:N","TipoConfiguracion:int:N","Id:int:NP","IdModeloOrigen:int:NF"],
+   op: ["PK_Computadoras"], fk: ["FK_Computadoras_ModelosEstandar:int"], pk: ["PK_Computadoras:int"] },
+ ModelosEstandar: { col: "A", pos: [352,545,455,659], c: ["Descripcion:nvarchar:N","Nombre:nvarchar:N","Id:int:NP"],
+   op: ["PK_ModelosEstandar"], pk: ["PK_ModelosEstandar:int"] },
+ ModeloEstandarComponentes: { col: "A", pos: [817,549,1029,663], c: ["CodigoComponente:nvarchar:NF","IdModelo:int:NF"],
+   op: ["PK_ModeloEstandarComponentes/2"], fk: ["FK_ModeloEstandarComponentes_Componentes:nvarchar","FK_ModeloEstandarComponentes_ModelosEstandar:int"] },
+ ComputadoraComponentes: { col: "A", pos: [938,377,1140,501], c: ["Cantidad:int:N","CodigoComponente:nvarchar:NF","IdComputadora:int:NF"],
+   op: ["PK_ComputadoraComponentes/2"], fk: ["FK_ComputadoraComponentes_Componentes:nvarchar","FK_ComputadoraComponentes_Computadoras:int"] },
  FacturaCompra: { col: "A", pos: [1202,214,1373,383], c: ["FechaEmision:datetime:N","FechaEntrega:datetime:N","Observaciones:nvarchar:N","Total:decimal:N","IdOrdenCompra:nvarchar:NF","NumeroFactura:nvarchar:NP"],
    op: ["PK_FacturaCompra"], fk: ["FK_FacturaCompra_OrdenesCompra:nvarchar"], pk: ["PK_FacturaCompra:nvarchar"] },
  FacturaCompraDetalle: { col: "A", pos: [1618,353,1808,477], c: ["Cantidad:int:N","CodigoComponente:nvarchar:NF","NumeroFactura:nvarchar:NF"],
@@ -48,12 +48,12 @@ var T = {
    op: ["PK_OrdenCompraDetalle/2"], fk: ["FK_OrdenCompraDetalle_Componentes:nvarchar","FK_OrdenCompraDetalle_OrdenesCompra:nvarchar"] },
  PedidoCotizacionDetalle: { col: "A", pos: [1685,564,1888,698], c: ["Cantidad:int:N","PrecioUnitario:decimal:N","CodigoComponente:nvarchar:NF","NumeroCotizacion:nvarchar:NF"],
    op: ["PK_PedidoCotizacionDetalle/2"], fk: ["FK_PedidoCotizacionDetalle_Componentes:nvarchar","FK_PedidoCotizacionDetalle_PedidosCotizacion:nvarchar"] },
- PedidosCotizacion: { col: "A", pos: [2108,554,2255,744], c: ["Condiciones:nvarchar:N","Costo:decimal:N","Estado:int:N","FechaEmision:datetime:N","DniGerenteAprobado:nvarchar:N","IdOrdenCompra:nvarchar:N","CuitProveedor:nvarchar:NF","Numero:nvarchar:NP"],
-   op: ["PK_PedidosCotizacion"], fk: ["FK_PedidosCotizacion_Proveedores:nvarchar"], pk: ["PK_PedidosCotizacion:nvarchar"] },
- Proveedores: { col: "A", pos: [2425,596,2552,750], c: ["Direccion:nvarchar:N","Email:nvarchar:N","Nombre:nvarchar:N","Telefono:nvarchar:N","Cuit:nvarchar:NP"],
-   op: ["PK_Proveedores"], pk: ["PK_Proveedores:nvarchar"] },
- Componentes_C: { col: "A", pos: [1498,764,1664,981], c: ["Act:bit:N","Bit_Lo_Bo:bit:N","Descripcion:nvarchar:N","Fecha:date:NP","Hora:time:NP","Marca:nvarchar:N","Modelo:nvarchar:N","PrecioUnitario:decimal:N","Stock:int:N","StockMinimo:int:N","Tipo:int:N","CodigoComponente:nvarchar:NPF"],
-   op: ["PK_Componentes_C/3"], fk: ["FK_Componentes_C_Componentes:nvarchar"] },
+ PedidosCotizacion: { col: "A", pos: [2108,554,2255,744], c: ["Condiciones:nvarchar:N","Costo:decimal:N","Estado:int:N","FechaEmision:datetime:N","DniGerenteAprobado:nvarchar:N","IdOrdenCompra:nvarchar:N","IdProveedor:int:NF","Numero:nvarchar:NP"],
+   op: ["PK_PedidosCotizacion"], fk: ["FK_PedidosCotizacion_Proveedores:int"], pk: ["PK_PedidosCotizacion:nvarchar"] },
+ Proveedores: { col: "A", pos: [2425,596,2552,750], c: ["Direccion:nvarchar:N","Email:nvarchar:N","Nombre:nvarchar:N","Telefono:nvarchar:N","Cuit:nvarchar:N","Id:int:NP"],
+   op: ["PK_Proveedores","UQ_Proveedores_Cuit"], pk: ["PK_Proveedores:int"] },
+ Componentes_C: { col: "A", pos: [1498,764,1664,981], c: ["Act:bit:N","Bit_Lo_Bo:bit:N","Descripcion:nvarchar:N","Fecha:date:N","Hora:time:N","Marca:nvarchar:N","Modelo:nvarchar:N","PrecioUnitario:decimal:N","Stock:int:N","StockMinimo:int:N","Tipo:int:N","CodigoComponente:nvarchar:NF","IdHistorico:int:N"],
+   op: ["PK_Componentes_C"], fk: ["FK_Componentes_C_Componentes:nvarchar"] },
 
  RolFamilia: { col: "C", pos: [106,835,247,972], c: ["IdRol:VARCHAR:F","IdFamilia:VARCHAR:F"],
    op: ["FK_RolFamilia_Familia","FK_RolFamilia_Rol06AV","IXFK_RolFamilia_Familia","IXFK_RolFamilia_Rol06AV"] },
@@ -77,15 +77,15 @@ var T = {
 
 // [hija, padre, cardHija, cardPadre, rotulo]  ; con rotulo lleva estereotipo FK (tablas amarillas)
 var R = [
- ["OrdenesProduccion","LineasEnsamblaje","0..*","0..1","(NombreLinea = Nombre)"],
+ ["OrdenesProduccion","LineasEnsamblaje","0..*","0..1","(IdLinea = Id)"],
  ["Ventas","Clientes","0..*","1","(DniCliente = Dni)"],
  ["Pagos","Ventas","0..*","1","(NumeroVenta = NumeroVenta)"],
  ["OrdenesProduccion","Ventas","1","1","(NumeroVenta = NumeroVenta)"],
- ["Ventas","Computadoras","0..*","1","(CodigoComputadora = Codigo)"],
- ["Computadoras","ModelosEstandar","0..*","1","(NombreModelo = Nombre)"],
- ["ModeloEstandarComponentes","ModelosEstandar","0..*","1","(NombreModelo = Nombre)"],
+ ["Ventas","Computadoras","0..*","1","(IdComputadora = Id)"],
+ ["Computadoras","ModelosEstandar","0..*","1","(IdModeloOrigen = Id)"],
+ ["ModeloEstandarComponentes","ModelosEstandar","0..*","1","(IdModelo = Id)"],
  ["ModeloEstandarComponentes","Componentes","0..*","1","(CodigoComponente = Codigo)"],
- ["ComputadoraComponentes","Computadoras","1..*","1","(CodigoComputadora = Codigo)"],
+ ["ComputadoraComponentes","Computadoras","1..*","1","(IdComputadora = Id)"],
  ["ComputadoraComponentes","Componentes","0..*","1","(CodigoComponente = Codigo)"],
  ["FacturaCompra","OrdenesCompra","0..*","1","(IdOrdenCompra = Id)"],
  ["FacturaCompraDetalle","FacturaCompra","0..*","1","(NumeroFactura = NumeroFactura)"],
@@ -94,7 +94,7 @@ var R = [
  ["OrdenCompraDetalle","Componentes","0..*","1","(CodigoComponente = Codigo)"],
  ["PedidoCotizacionDetalle","Componentes","0..*","1","(CodigoComponente = Codigo)"],
  ["PedidoCotizacionDetalle","PedidosCotizacion","0..*","1","(NumeroCotizacion = Numero)"],
- ["PedidosCotizacion","Proveedores","0..*","1","(CuitProveedor = Cuit)"],
+ ["PedidosCotizacion","Proveedores","0..*","1","(IdProveedor = Id)"],
  ["Componentes_C","Componentes","1","1","(CodigoComponente = Codigo)"],
  ["RolFamilia","Rol06AV","0..*","1",""],
  ["RolFamilia","Familia","0..*","1",""],
@@ -158,16 +158,7 @@ function crearTabla(pkg, nombre) {
     }
     for (i = 0; i < d.op.length; i++) {
         var o = d.op[i].split("/");
-        if (o.length > 1) {
-            var pkc = [], pkt = [], k;
-            for (k = 0; k < d.c.length; k++) {
-                var pp = d.c[k].split(":");
-                if (pp[2].indexOf("P") >= 0) { pkc.push(pp[0]); pkt.push(pp[1]); }
-            }
-            operacion(e, o[0], "", pkt, pos++, pkc);
-        } else {
-            operacion(e, o[0], "", [], pos++);
-        }
+        operacion(e, o[0], "", o.length > 1 ? ["", ""] : [], pos++);
     }
     var grupos = [["FK", d.fk], ["PK", d.pk]], g;
     for (g = 0; g < grupos.length; g++) {

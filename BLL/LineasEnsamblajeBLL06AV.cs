@@ -17,18 +17,15 @@ namespace BLL
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudieron obtener las líneas.", ex); }
         }
 
-        public LineaEnsamblaje06AV ObtenerPorNombre(string nombre)
+        public LineaEnsamblaje06AV ObtenerPorId(int id)
         {
-            try { return _mpp.ObtenerPorNombre(nombre); }
+            try { return _mpp.ObtenerPorId(id); }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo obtener la línea.", ex); }
         }
 
         public void Crear(LineaEnsamblaje06AV l)
         {
             Validar(l);
-            l.Nombre = l.Nombre.Trim();
-            if (_mpp.ObtenerPorNombre(l.Nombre) != null)
-                throw new DuplicadoException06AV($"Ya existe una línea llamada '{l.Nombre}'.");
             try { _mpp.Agregar(l); }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo crear la línea.", ex); }
 
@@ -38,23 +35,23 @@ namespace BLL
         public void Modificar(LineaEnsamblaje06AV l)
         {
             Validar(l);
-            if (_mpp.ObtenerPorNombre(l.Nombre?.Trim()) == null)
-                throw new NoEncontradoException06AV($"No existe la línea '{l.Nombre}'.");
+            if (_mpp.ObtenerPorId(l.Id) == null)
+                throw new NoEncontradoException06AV($"No existe la línea #{l.Id}.");
             try { _mpp.Modificar(l); }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo modificar la línea.", ex); }
 
-            AuditoriaPcFactory06AV.Modificacion($"Línea: {l.Nombre}", ModuloBitacora.LineasEnsamblaje);
+            AuditoriaPcFactory06AV.Modificacion($"Línea #{l.Id}", ModuloBitacora.LineasEnsamblaje);
         }
 
-        public void Eliminar(string nombre)
+        public void Eliminar(int id)
         {
-            if (_mpp.ObtenerPorNombre(nombre) == null)
-                throw new NoEncontradoException06AV($"No existe la línea '{nombre}'.");
-            try { _mpp.Eliminar(nombre); }
+            if (_mpp.ObtenerPorId(id) == null)
+                throw new NoEncontradoException06AV($"No existe la línea #{id}.");
+            try { _mpp.Eliminar(id); }
             catch (PcFactoryException06AV) { throw; }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo eliminar la línea.", ex); }
 
-            AuditoriaPcFactory06AV.Baja($"Línea: {nombre}", ModuloBitacora.LineasEnsamblaje);
+            AuditoriaPcFactory06AV.Baja($"Línea #{id}", ModuloBitacora.LineasEnsamblaje);
         }
 
         private void Validar(LineaEnsamblaje06AV l)

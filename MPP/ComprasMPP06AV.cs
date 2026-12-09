@@ -103,7 +103,7 @@ namespace MPP
 
             try
             {
-                _dal.RegistrarCotizacion(cot.Numero, cot.Proveedor.Cuit, cot.FechaLimite, cot.RepositorSolicitante?.Dni,
+                _dal.RegistrarCotizacion(cot.Numero, cot.Proveedor.Id, cot.FechaLimite, cot.RepositorSolicitante?.Dni,
                                          cot.Condiciones, xml.ToString(SaveOptions.DisableFormatting));
             }
             catch (SqlException ex) when (ex.Number == SpInexistente)
@@ -238,8 +238,8 @@ namespace MPP
                 oc.FechaCierre = Convert.ToDateTime(row["FechaCierre"]);
             if (row.Table.Columns.Contains("MotivoCierre") && row["MotivoCierre"] != DBNull.Value)
                 oc.MotivoCierre = row["MotivoCierre"].ToString();
-            if (row.Table.Columns.Contains("CuitProveedor") && row["CuitProveedor"] != DBNull.Value)
-                oc.Proveedor = _proveedores.ObtenerPorCuit(row["CuitProveedor"].ToString());
+            if (row.Table.Columns.Contains("IdProveedor") && row["IdProveedor"] != DBNull.Value)
+                oc.Proveedor = _proveedores.ObtenerPorId(Convert.ToInt32(row["IdProveedor"]));
             return oc;
         }
 
@@ -250,7 +250,7 @@ namespace MPP
             {
                 Numero = row["Numero"].ToString(),
                 NumeroCompra = idOc,
-                Proveedor = _proveedores.ObtenerPorCuit(row["CuitProveedor"].ToString()),
+                Proveedor = _proveedores.ObtenerPorId(Convert.ToInt32(row["IdProveedor"])),
                 FechaEmision = Convert.ToDateTime(row["FechaEmision"]),
                 Estado = (EstadoCotizacion06AV)Convert.ToInt32(row["Estado"]),
                 Costo = row["Costo"] == DBNull.Value ? 0m : Convert.ToDecimal(row["Costo"]),

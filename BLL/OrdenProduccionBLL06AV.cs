@@ -71,7 +71,7 @@ namespace BLL
         }
 
 
-        public void AsignarLinea(int numeroOrden, string nombreLinea, DateTime fechaInicio, string responsable)
+        public void AsignarLinea(int numeroOrden, int idLinea, DateTime fechaInicio, string responsable)
         {
             var orden = ObtenerOrdenOExcepcion(numeroOrden);
             if (orden.Estado != EstadoOrdenProduccion06AV.Pendiente)
@@ -79,22 +79,22 @@ namespace BLL
             if (string.IsNullOrWhiteSpace(responsable))
                 throw new ValidacionException06AV("responsable", "El responsable técnico es obligatorio.");
 
-            var linea = _lineasMpp.ObtenerPorNombre(nombreLinea);
+            var linea = _lineasMpp.ObtenerPorId(idLinea);
             if (linea == null)
-                throw new NoEncontradoException06AV($"No existe la línea '{nombreLinea}'.");
+                throw new NoEncontradoException06AV($"No existe la línea #{idLinea}.");
             if (!linea.Disponible)
                 throw new ValidacionException06AV("linea", "La línea elegida no está disponible.");
 
             try
             {
-                _mpp.Planificar(numeroOrden, nombreLinea, fechaInicio, responsable);
+                _mpp.Planificar(numeroOrden, idLinea, fechaInicio, responsable);
                 linea.Disponible = false;
                 _lineasMpp.Modificar(linea);
             }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo planificar la orden.", ex); }
 
             AuditoriaPcFactory06AV.Modificacion(
-                $"Orden #{numeroOrden} planificada (línea {nombreLinea})", ModuloBitacora.Produccion);
+                $"Orden #{numeroOrden} planificada (línea #{idLinea})", ModuloBitacora.Produccion);
         }
 
         public void IniciarEnsamblaje(int numeroOrden)

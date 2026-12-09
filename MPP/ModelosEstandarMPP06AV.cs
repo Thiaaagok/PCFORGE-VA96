@@ -19,19 +19,20 @@ namespace MPP
             {
                 var modelo = new ModeloEstandar06AV
                 {
+                    Id = System.Convert.ToInt32(row["Id"]),
                     Nombre = row["Nombre"].ToString(),
                     Descripcion = row["Descripcion"] == DBNull.Value ? "" : row["Descripcion"].ToString(),
-                    Componentes = ObtenerComponentes(row["Nombre"].ToString())
+                    Componentes = ObtenerComponentes(System.Convert.ToInt32(row["Id"]))
                 };
                 lista.Add(modelo);
             }
             return lista;
         }
 
-        private List<Componente06AV> ObtenerComponentes(string nombreModelo)
+        private List<Componente06AV> ObtenerComponentes(int idModelo)
         {
             var comps = new List<Componente06AV>();
-            foreach (DataRow row in _dal.ObtenerComponentes(nombreModelo).Rows)
+            foreach (DataRow row in _dal.ObtenerComponentes(idModelo).Rows)
             {
                 var c = _componentes.ObtenerPorCodigo(row["CodigoComponente"].ToString());
                 if (c == null) continue;
@@ -44,19 +45,19 @@ namespace MPP
 
         public void Agregar(ModeloEstandar06AV modelo)
         {
-            _dal.Agregar(modelo.Nombre, modelo.Descripcion);
+            modelo.Id = _dal.Agregar(modelo.Nombre, modelo.Descripcion);
             foreach (var g in modelo.Componentes.GroupBy(c => c.Codigo))
-                _dal.AgregarComponente(modelo.Nombre, g.Key, g.Count());
+                _dal.AgregarComponente(modelo.Id, g.Key, g.Count());
         }
 
         public void Modificar(ModeloEstandar06AV modelo)
         {
-            _dal.Modificar(modelo.Nombre, modelo.Descripcion);
-            _dal.QuitarComponentes(modelo.Nombre);
+            _dal.Modificar(modelo.Id, modelo.Nombre, modelo.Descripcion);
+            _dal.QuitarComponentes(modelo.Id);
             foreach (var g in modelo.Componentes.GroupBy(c => c.Codigo))
-                _dal.AgregarComponente(modelo.Nombre, g.Key, g.Count());
+                _dal.AgregarComponente(modelo.Id, g.Key, g.Count());
         }
 
-        public void Eliminar(string nombre) => _dal.Eliminar(nombre);
+        public void Eliminar(int id) => _dal.Eliminar(id);
     }
 }

@@ -31,7 +31,7 @@ BEGIN TRY
       AND  NOT EXISTS (
                SELECT 1
                FROM   OrdenesProduccion op
-               WHERE  op.NombreLinea = l.Nombre
+               WHERE  op.IdLinea = l.Id
                  AND  op.Estado IN (1, 2, 5)   -- Planificada, EnEnsamblaje, EnRevision
            );
 
@@ -55,7 +55,7 @@ SELECT l.Id,
        l.Nombre,
        CASE WHEN l.Disponible = 1 THEN 'Disponible' ELSE 'Ocupada' END AS Estado,
        (SELECT COUNT(*) FROM OrdenesProduccion op
-        WHERE op.NombreLinea = l.Nombre AND op.Estado IN (1, 2, 5))            AS OrdenesActivas
+        WHERE op.IdLinea = l.Id AND op.Estado IN (1, 2, 5))            AS OrdenesActivas
 FROM   LineasEnsamblaje l
 ORDER  BY l.Id;
 GO

@@ -78,7 +78,7 @@ namespace BLL
         }
 
         /// <summary>Proveedores con un pedido abierto que comparte algún componente con los indicados.</summary>
-        public List<string> ProveedoresConPedidoAbierto(IEnumerable<DetalleComponente06AV> componentes)
+        public List<int> ProveedoresConPedidoAbierto(IEnumerable<DetalleComponente06AV> componentes)
         {
             var codigos = new HashSet<string>((componentes ?? Enumerable.Empty<DetalleComponente06AV>())
                 .Where(d => d.Componente != null).Select(d => d.Componente.Codigo), StringComparer.OrdinalIgnoreCase);
@@ -87,7 +87,7 @@ namespace BLL
                 return _mpp.ObtenerCotizaciones()
                            .Where(c => c.Abierto && c.Proveedor != null &&
                                        c.ComponentesPedidos.Any(d => d.Componente != null && codigos.Contains(d.Componente.Codigo)))
-                           .Select(c => c.Proveedor.Cuit).Distinct().ToList();
+                           .Select(c => c.Proveedor.Id).Distinct().ToList();
             }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudieron obtener los pedidos de cotización abiertos.", ex); }
         }
@@ -96,7 +96,7 @@ namespace BLL
         /// PN2 paso 3: el repositor genera el pedido de cotización a un proveedor con los
         /// componentes, la cantidad, el precio cotizado y la fecha límite. Nace "Por aprobar".
         /// </summary>
-        public PedidoCotizacion06AV RegistrarPedidoCotizacion(string cuitProveedor, IList<DetalleComponente06AV> lineas,
+        public PedidoCotizacion06AV RegistrarPedidoCotizacion(int idProveedor, IList<DetalleComponente06AV> lineas,
                                                               DateTime fechaLimite, string condiciones,
                                                               Usuario06AV repositor)
         {
@@ -118,9 +118,9 @@ namespace BLL
             }
             List<DetalleComponente06AV> detalle = ArmarLineasCotizacion(lineas, lineas);
 
-            var proveedor = _proveedores.ObtenerPorCuit(cuitProveedor);
+            var proveedor = _proveedores.ObtenerPorId(idProveedor);
             if (proveedor == null)
-                throw new NoEncontradoException06AV($"No existe el proveedor con CUIT {cuitProveedor}.");
+                throw new NoEncontradoException06AV($"No existe el proveedor #{idProveedor}.");
             if (!proveedor.Activo)
                 throw new ValidacionException06AV("proveedor", $"{proveedor.Nombre} está dado de baja: reactivalo antes de pedirle una cotización.");
 
@@ -132,7 +132,7 @@ namespace BLL
                     "Estos componentes ya están en una orden de compra en curso: " + string.Join(", ", enOrden) +
                     ". Recibí esa orden antes de volver a pedirlos.");
 
-            if (ProveedoresConPedidoAbierto(detalle).Contains(cuitProveedor))
+            if (ProveedoresConPedidoAbierto(detalle).Contains(idProveedor))
                 throw new ValidacionException06AV("proveedor",
                     $"{proveedor.Nombre} ya tiene un pedido de cotización abierto con alguno de estos componentes.");
 
