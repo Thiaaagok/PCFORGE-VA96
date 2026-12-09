@@ -84,7 +84,7 @@ namespace PCFORGE_ValdezThiago_96VA
             var t = GestorIdioma06AV.Instancia;
             try
             {
-                _integridad.Recalcular();
+                _integridad.RecalcularDV();
                 ConfirmacionForm.MostrarInfo(
                     t.Obtener("dv_recalculado"),
                     titulo: t.Obtener("dv_titulo"),

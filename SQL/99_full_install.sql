@@ -4,7 +4,7 @@
 --  SQL\NN_*.sql que ejecuta el instalador (los 99_* se excluyen).
 --  Idempotente: crea la base si falta y se puede volver a ejecutar
 --  para reparar sin perder datos. Se ejecuta tal cual en SSMS (F5).
---  Scripts incluidos: 39
+--  Scripts incluidos: 40
 --    00_schema.sql
 --    01_sp_ObtenerPatentesUsuario.sql
 --    02_seed_patentes_familias_rol.sql
@@ -20,6 +20,7 @@
 --    09_sp_patentes_lectura.sql
 --    10_seed_admin.sql
 --    11_seed_patente_reparar_integridad.sql
+--    19_pk_naturales_migracion.sql
 --    20_pcfactory_clientes.sql
 --    21_pcfactory_componentes.sql
 --    23_pcfactory_proveedores.sql
@@ -1224,6 +1225,17 @@ IF NOT EXISTS (SELECT 1 FROM RolPatentes
     VALUES (@IdRolAdmin, 'RepararIntegridad');
 
 PRINT 'Patente RepararIntegridad creada y asignada directamente al rol Administrador.';
+GO
+
+-- ############################################################
+-- ##  19_pk_naturales_migracion.sql
+-- ############################################################
+-- ============================================================
+--  19: sin efecto. Este script migraba a claves primarias naturales;
+--  se revirtio la idea (las tablas vuelven a tener Id autonumerico).
+--  Borrar este archivo cuando se pueda (el instalador ignora el contenido).
+-- ============================================================
+PRINT '>>> 19: sin efecto (PK naturales revertidas).';
 GO
 
 -- ############################################################

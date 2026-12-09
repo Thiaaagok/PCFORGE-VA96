@@ -14,22 +14,22 @@ namespace BLL
         public const string CarpetaBackupPorDefecto = @"C:\Backups\GestionUsuario";
         public const string ExtensionBackup = ".bak";
 
-        public void CalcularDV()
+        public void RecalcularDV()
         {
             ObjetoDV06AV obj = _mpp.Generar();
-            _mpp.CalcularDV(obj);
+            _mpp.RecalcularDV(obj);
         }
 
         public void RecalcularSeguro()
         {
-            try { CalcularDV(); }
+            try { RecalcularDV(); }
             catch { }
         }
 
         public void AsegurarLineaBase()
         {
             if (_mpp.ObtenerAlmacenado().Tablas.Count == 0)
-                CalcularDV();
+                RecalcularDV();
         }
 
         public ResultadoVerificacion06AV Verificar()

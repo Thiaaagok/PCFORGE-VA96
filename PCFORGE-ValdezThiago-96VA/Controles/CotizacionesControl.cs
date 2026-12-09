@@ -24,7 +24,9 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
         private Label lblTitulo;
         private ComboBox cboFiltro;
-        private Button btnActualizar;
+        private Button btnActualizar, btnNueva;
+        private Panel pnlForm;
+        private AsistenteCompraControl06AV asistente;
 
         private Panel pnlLista;
         private Label lblListaTit;
@@ -67,6 +69,9 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
             btnActualizar = NuevoBoton(120);
             btnActualizar.Click += (s, e) => Cargar();
+            btnNueva = NuevoBoton(230);
+            btnNueva.Click += (s, e) => AbrirAsistente();
+            btnNueva.Visible = Puede(PatenteEnum06AV.RegistrarOrdenCompra);
 
             var flpCab = new FlowLayoutPanel
             {
@@ -75,6 +80,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             };
             flpCab.Controls.Add(cboFiltro);
             flpCab.Controls.Add(btnActualizar);
+            flpCab.Controls.Add(btnNueva);
 
             var barraSup = new Panel { Dock = DockStyle.Top, Height = 56 };
             barraSup.Controls.Add(lblTitulo);
@@ -159,10 +165,17 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             pnlMesa.Controls.Add(pnlCabPedido);
             pnlMesa.Controls.Add(pnlAcciones);
 
+            asistente = new AsistenteCompraControl06AV { Dock = DockStyle.Fill };
+            asistente.Cancelado += (s, e) => MostrarMesa();
+            asistente.Confirmado += (s, orden) => ArmarPedido(orden);
+            pnlForm = new Panel { Dock = DockStyle.Fill, Visible = false };
+            pnlForm.Controls.Add(asistente);
+
             Controls.Add(pnlMesa);
             Controls.Add(pnlLista);
             Controls.Add(barraSup);
             Controls.Add(pnlCotizador);
+            Controls.Add(pnlForm);
         }
 
         private static Button NuevoBoton(int ancho) => new Button
@@ -633,8 +646,67 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         private void MostrarMesa()
         {
             pnlCotizador.Visible = false;
-            foreach (Control c in Controls) c.Visible = c != pnlCotizador;
+            pnlForm.Visible = false;
+            foreach (Control c in Controls) c.Visible = c != pnlCotizador && c != pnlForm;
             pnlMesa.BringToFront();
+        }
+
+        // ── Nuevo pedido de cotización (desde los faltantes de stock) ──────────
+        private void AbrirAsistente()
+        {
+            try
+            {
+                try { _ordenes = _bll.ObtenerOrdenesCompra() ?? _ordenes; } catch { }
+                var enTramite = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                foreach (var o in _ordenes.Where(o => o.BloqueaComponentes))
+                    foreach (var d in o.ComponentesFaltantes)
+                        if (d.Componente != null && !enTramite.ContainsKey(d.Componente.Codigo))
+                            enTramite[d.Componente.Codigo] = o.NumeroCompra;
+
+                var items = new List<FaltanteItem06AV>();
+                foreach (var i in _bll.ObtenerFaltantes())
+                {
+                    bool bloq = enTramite.TryGetValue(i.Codigo, out int ocNum);
+                    items.Add(new FaltanteItem06AV
+                    {
+                        Codigo = i.Codigo, Descripcion = i.Descripcion, Stock = i.Stock,
+                        StockMinimo = i.StockMinimo, Bloqueado = bloq, OrdenBloqueo = ocNum
+                    });
+                }
+                var actual = UsuarioSesion06AV.Instancia().UsuarioActual;
+                asistente.Cargar(items, actual?.Login);
+            }
+            catch (Exception ex) { MostrarError(ex.Message); return; }
+
+            foreach (Control c in Controls) c.Visible = c == pnlForm;
+            pnlForm.BringToFront();
+        }
+
+        private void ArmarPedido(OrdenArmada06AV orden)
+        {
+            if (orden == null || orden.Detalles == null || orden.Detalles.Count == 0) return;
+
+            _pedidoEnArmado = new OrdenCompra06AV
+            {
+                NumeroCompra = 0,
+                ComponentesFaltantes = orden.Detalles,
+                FechaLimite = orden.FechaLimite,
+                RepositorSolicitante = UsuarioSesion06AV.Instancia().UsuarioActual,
+                Estado = EstadoOrdenCompra06AV.Pendiente
+            };
+
+            List<Proveedor06AV> proveedores;
+            List<int> conPedido;
+            try
+            {
+                proveedores = _proveedoresBLL.ObtenerActivos();
+                conPedido = _bll.ProveedoresConPedidoAbierto(orden.Detalles);
+            }
+            catch (Exception ex) { MostrarError(ex.Message); return; }
+
+            cotizador.Cargar(_pedidoEnArmado, proveedores, conPedido);
+            foreach (Control c in Controls) c.Visible = c == pnlCotizador;
+            pnlCotizador.BringToFront();
         }
 
         private void RegistrarPedido(CotizacionArmada06AV armada)
@@ -683,6 +755,9 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
             Tema.AplicarTitulo(lblTitulo);
             Tema.AplicarBotonSecundario(btnActualizar);
+            Tema.AplicarBotonPrimario(btnNueva);
+            pnlForm.BackColor = Tema.FondoApp;
+            asistente.AplicarTema();
             Tema.AplicarBotonPrimario(btnPrincipal);
             Tema.AplicarBotonSecundario(btnSecundario);
             Tema.AplicarEntrada(cboFiltro);
@@ -743,6 +818,8 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
             lblTitulo.Text = t.Obtener("pcf_menu_cotizaciones");
             btnActualizar.Text = t.Obtener("pcf_actualizar");
+            btnNueva.Text = "＋ " + t.Obtener("pcf_nuevo_pedido_cot");
+            asistente.AplicarIdioma();
 
             int filtro = cboFiltro.SelectedIndex;
             cboFiltro.Items.Clear();

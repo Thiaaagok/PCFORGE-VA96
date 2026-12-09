@@ -39,7 +39,7 @@ namespace MPP
             return obj;
         }
 
-        public void CalcularDV(ObjetoDV06AV obj)
+        public void RecalcularDV(ObjetoDV06AV obj)
         {
             var datos = new List<KeyValuePair<string, string[]>>();
             foreach (DigitoTabla06AV t in obj.Tablas)

@@ -237,7 +237,7 @@ namespace PCFORGE_ValdezThiago_96VA
 
                 if (revision != null && revision.SinLineaBase)
                 {
-                    try { integridad.Recalcular(); } catch { }
+                    try { integridad.RecalcularDV(); } catch { }
                 }
                 else if (revision != null && !revision.EsConsistente)
                 {

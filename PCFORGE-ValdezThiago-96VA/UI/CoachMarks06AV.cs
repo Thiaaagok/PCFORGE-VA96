@@ -558,8 +558,8 @@ namespace PCFORGE_ValdezThiago_96VA.UI
             Paso("tour_pn2_02", "pcf_menu_compras", "sidebar"),
             Paso("tour_pn2_03", "pcf_menu_proveedores", "sidebar"),
             Paso("tour_pn2_04", "pcf_menu_proveedores", "boton:nuevo"),
-            Paso("tour_pn2_05", "pcf_menu_compras", "sidebar"),
-            Paso("tour_pn2_06", "pcf_menu_compras", "boton:pcf_nuevo_pedido_cot"),
+            Paso("tour_pn2_05", "pcf_menu_cotizaciones", "sidebar"),
+            Paso("tour_pn2_06", "pcf_menu_cotizaciones", "boton:pcf_nuevo_pedido_cot"),
             Paso("tour_pn2_07", "pcf_menu_cotizaciones", "sidebar"),
             Paso("tour_pn2_08", "pcf_menu_cotizaciones", "boton:pcf_pc_registrar_oc"),
             Paso("tour_pn2_09", "pcf_menu_compras", "boton:pcf_recibir_insumos"),
@@ -594,4 +594,4 @@ namespace PCFORGE_ValdezThiago_96VA.UI
             catch { }
         }
     }
-}
+}

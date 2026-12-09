@@ -98,7 +98,9 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
                 WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 Padding = new Padding(0, 10, 8, 0)
             };
-            flpAcciones.Controls.AddRange(new Control[] { lblBuscar, txtBuscar, cboEstado, btnActualizar, btnNueva });
+            // "Nuevo pedido de cotización" se hace desde Cotizaciones; btnNueva ya no se muestra acá.
+            btnNueva.Visible = false;
+            flpAcciones.Controls.AddRange(new Control[] { lblBuscar, txtBuscar, cboEstado, btnActualizar });
 
             var barraSup = new Panel { Dock = DockStyle.Top, Height = 56 };
             barraSup.Controls.Add(lblTitulo);
