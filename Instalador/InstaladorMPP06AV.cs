@@ -86,6 +86,59 @@ namespace Instalador
                 .ToList();
         }
 
+        // SQL Server 2025 rechaza "CREATE OR ALTER PROCEDURE sp_X" con el error 208 cuando
+        // master tiene un sp_X y la base todavía no: el prefijo sp_ se resuelve primero contra
+        // master. Un CREATE simple sí funciona, así que antes de cada CREATE OR ALTER de un
+        // sp_* se crea un cuerpo vacío si falta; el CREATE OR ALTER siguiente lo reemplaza.
+        private static readonly Regex PatronCreateOrAlterSp = new Regex(
+            @"^[ \t]*CREATE\s+OR\s+ALTER\s+PROC(?:EDURE)?\s+(?:\[?dbo\]?\.)?\[?(sp_\w+)\]?",
+            RegexOptions.IgnoreCase | RegexOptions.Multiline);
+
+        public static string Preparar(string sql)
+        {
+            string salto = sql.Contains("\r\n") ? "\r\n" : "\n";
+            return PatronCreateOrAlterSp.Replace(sql, m =>
+                $"IF OBJECT_ID(N'dbo.{m.Groups[1].Value}', N'P') IS NULL " +
+                $"EXEC(N'CREATE PROCEDURE dbo.{m.Groups[1].Value} AS RETURN 0');{salto}GO{salto}{m.Value}");
+        }
+
+        public static string ArmarScriptUnico(string carpeta, string baseDatos)
+        {
+            if (string.IsNullOrWhiteSpace(baseDatos) || !Regex.IsMatch(baseDatos, @"^[A-Za-z0-9_]+$"))
+                throw new ArgumentException($"Nombre de base de datos inválido: '{baseDatos}'.");
+
+            List<ScriptSql06AV> scripts = ListarScripts(carpeta);
+            var sb = new StringBuilder();
+            sb.AppendLine("-- ============================================================");
+            sb.AppendLine("--  99_full_install.sql - generado por el instalador (PCFORGE.exe --consola --exportar-script).");
+            sb.AppendLine("--  No editar a mano: es la concatenación, en orden, de los mismos");
+            sb.AppendLine("--  SQL\\NN_*.sql que ejecuta el instalador (los 99_* se excluyen).");
+            sb.AppendLine("--  Idempotente: crea la base si falta y se puede volver a ejecutar");
+            sb.AppendLine("--  para reparar sin perder datos. Se ejecuta tal cual en SSMS (F5).");
+            sb.AppendLine("--  Scripts incluidos: " + scripts.Count);
+            foreach (ScriptSql06AV s in scripts)
+                sb.AppendLine("--    " + s.Nombre);
+            sb.AppendLine("-- ============================================================");
+            sb.AppendLine("SET NOCOUNT ON;");
+            sb.AppendLine("GO");
+            sb.AppendLine($"IF DB_ID(N'{baseDatos}') IS NULL CREATE DATABASE [{baseDatos}];");
+            sb.AppendLine("GO");
+            sb.AppendLine($"USE [{baseDatos}];");
+            sb.AppendLine("GO");
+            foreach (ScriptSql06AV s in scripts)
+            {
+                string cuerpo = Preparar(s.LeerContenido()).Replace("\r\n", "\n").Replace("\n", "\r\n").TrimEnd();
+                sb.AppendLine();
+                sb.AppendLine("-- ############################################################");
+                sb.AppendLine("-- ##  " + s.Nombre);
+                sb.AppendLine("-- ############################################################");
+                sb.AppendLine(cuerpo);
+                if (!cuerpo.Split('\n').Last().Trim().Equals("GO", StringComparison.OrdinalIgnoreCase))
+                    sb.AppendLine("GO");
+            }
+            return sb.ToString();
+        }
+
         private static IEnumerable<ScriptSql06AV> ListarEmbebidos()
         {
             Assembly asm = Assembly.GetExecutingAssembly();
@@ -122,7 +175,7 @@ namespace Instalador
             foreach (ScriptSql06AV script in scripts)
             {
                 log?.Invoke($"Ejecutando {script.Nombre}...");
-                string sql = script.LeerContenido();
+                string sql = Preparar(script.LeerContenido());
                 try
                 {
                     _dal.EjecutarLote(sql);

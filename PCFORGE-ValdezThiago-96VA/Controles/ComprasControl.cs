@@ -23,6 +23,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         private List<PagoProveedor06AV> _pagos = new List<PagoProveedor06AV>();
 
         private OrdenCompra06AV _ocSel;
+        private OrdenCompra06AV _pedidoEnArmado;
 
         private enum Paso { Cotizar, Aprobar, Recibir, Finalizada, Cerrada }
 
@@ -136,14 +137,14 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         {
             asistente = new AsistenteCompraControl06AV { Dock = DockStyle.Fill };
             asistente.Cancelado += (s, e) => MostrarLista();
-            asistente.Confirmado += (s, orden) => CrearOrden(orden);
+            asistente.Confirmado += (s, orden) => ArmarPedido(orden);
 
             pnlForm = new Panel { Dock = DockStyle.Fill, Visible = false };
             pnlForm.Controls.Add(asistente);
 
             cotizador = new PedidoCotizacionControl06AV { Dock = DockStyle.Fill };
             cotizador.Cancelado += (s, e) => MostrarLista();
-            cotizador.Confirmado += (s, c) => RegistrarCotizacion(c);
+            cotizador.Confirmado += (s, c) => RegistrarPedido(c);
             cotizador.NuevoProveedor += (s, e) => AltaProveedorDesdeCotizador();
 
             pnlCotizacion = new Panel { Dock = DockStyle.Fill, Visible = false };
@@ -246,7 +247,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             return new OrdenVm
             {
                 Numero = oc.NumeroCompra,
-                Proveedor = adjudicada ? cot.Proveedor?.Nombre ?? "" : "",
+                Proveedor = oc.Proveedor?.Nombre ?? (adjudicada ? cot.Proveedor?.Nombre ?? "" : ""),
                 Repositor = oc.RepositorSolicitante?.Login ?? "",
                 Limite = oc.FechaLimite.ToShortDateString(),
                 Estado = texto,
@@ -306,7 +307,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             {
                 try { _ordenes = _bll.ObtenerOrdenesCompra() ?? _ordenes; } catch { }
                 var enTramite = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                foreach (var o in _ordenes.Where(o => o.EnCurso))
+                foreach (var o in _ordenes.Where(o => o.BloqueaComponentes))
                     foreach (var d in o.ComponentesFaltantes)
                         if (d.Componente != null && !enTramite.ContainsKey(d.Componente.Codigo))
                             enTramite[d.Componente.Codigo] = o.NumeroCompra;
@@ -425,8 +426,8 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
             if (cot != null)
             {
-                flpDetalle.Controls.Add(Etiqueta(t.Obtener("pcf_cotizacion_lbl")));
-                string prov = cot.Proveedor != null ? cot.Proveedor.Nombre : "-";
+                flpDetalle.Controls.Add(Etiqueta(t.Obtener("pcf_cotizacion_lbl") + "  " + cot.Numero));
+                string prov = _ocSel.Proveedor?.Nombre ?? cot.Proveedor?.Nombre ?? "-";
                 string linea = prov + "  —  " + cot.Costo.ToString("C0");
                 if (!string.IsNullOrWhiteSpace(cot.Condiciones))
                     linea += Environment.NewLine + cot.Condiciones;
@@ -536,15 +537,8 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         private void SeccionCotizar()
         {
             var t = GestorIdioma06AV.Instancia;
-            if (Puede(PatenteEnum06AV.RegistrarOrdenCompra))
-            {
-                flpDetalle.Controls.Add(TextoSecundario(t.Obtener("pcf_hint_cotizar")));
-                var btnPedir = BotonDetalle(t.Obtener("pcf_pedir_cotizacion"), Tema.AplicarBotonAcento);
-                btnPedir.Click += (s, e) => AbrirPedidoCotizacion();
-                flpDetalle.Controls.Add(btnPedir);
-                AgregarBotonAnular();
-            }
-            else flpDetalle.Controls.Add(TextoSecundario(t.Obtener("pcf_oc_espera_cotizacion")));
+            flpDetalle.Controls.Add(TextoSecundario(t.Obtener("pcf_oc_legado")));
+            if (Puede(PatenteEnum06AV.RegistrarOrdenCompra)) AgregarBotonAnular();
         }
 
         private void SeccionAprobar(PedidoCotizacion06AV cot)
@@ -572,16 +566,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             }
             else flpDetalle.Controls.Add(TextoSecundario(t.Obtener("pcf_oc_espera_aprobacion")));
 
-            if (Puede(PatenteEnum06AV.RegistrarOrdenCompra))
-            {
-                if (abiertas > 0 && !Puede(PatenteEnum06AV.AprobarCotizacion))
-                {
-                    var btnOtra = BotonDetalle(t.Obtener("pcf_pedir_cotizacion"), Tema.AplicarBotonSecundario);
-                    btnOtra.Click += (s, e) => AbrirPedidoCotizacion();
-                    flpDetalle.Controls.Add(btnOtra);
-                }
-                AgregarBotonAnular();
-            }
+            if (Puede(PatenteEnum06AV.RegistrarOrdenCompra)) AgregarBotonAnular();
         }
 
         private void SeccionRecibir(PedidoCotizacion06AV cot)
@@ -647,38 +632,6 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
         #region Acciones
 
-        private void AbrirPedidoCotizacion()
-        {
-            if (_ocSel == null)
-            {
-                MostrarError(t("pcf_sel_orden"));
-                return;
-            }
-
-            List<Proveedor06AV> proveedores;
-            try { proveedores = _proveedoresBLL.ObtenerActivos(); }
-            catch (Exception ex) { MostrarError(ex.Message); return; }
-
-            cotizador.Cargar(_ocSel, proveedores, ProveedoresConOfertaAbierta(_ocSel));
-
-            pnlLista.Visible = false;
-            pnlForm.Visible = false;
-            pnlRecepcion.Visible = false;
-            pnlCotizacion.Visible = true;
-            pnlCotizacion.BringToFront();
-        }
-
-        private List<int> ProveedoresConOfertaAbierta(OrdenCompra06AV oc)
-        {
-            return _cotizaciones
-                .Where(c => c.NumeroCompra == oc.Id
-                            && c.Estado == EstadoCotizacion06AV.PorAprobar
-                            && c.Proveedor != null)
-                .Select(c => c.Proveedor.Id)
-                .Distinct()
-                .ToList();
-        }
-
         private void AltaProveedorDesdeCotizador()
         {
             using (var dlg = new FRMNuevoProveedor06AV())
@@ -688,28 +641,56 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
                 {
                     var proveedores = _proveedoresBLL.ObtenerActivos();
                     var creado = proveedores.FirstOrDefault(p => p.Cuit == dlg.ProveedorCreado.Cuit);
-                    cotizador.RecargarProveedores(proveedores, creado != null ? creado.Id : (int?)null);
+                    cotizador.RecargarProveedores(proveedores, creado?.Cuit);
                 }
                 catch (Exception ex) { MostrarError(ex.Message); }
             }
         }
 
-        private void RegistrarCotizacion(CotizacionArmada06AV armada)
+        private void ArmarPedido(OrdenArmada06AV orden)
         {
-            if (_ocSel == null || armada == null || armada.Proveedor == null) return;
+            if (orden == null || orden.Detalles == null || orden.Detalles.Count == 0) return;
+
+            _pedidoEnArmado = new OrdenCompra06AV
+            {
+                NumeroCompra = 0,
+                ComponentesFaltantes = orden.Detalles,
+                FechaLimite = orden.FechaLimite,
+                RepositorSolicitante = UsuarioSesion06AV.Instancia().UsuarioActual,
+                Estado = EstadoOrdenCompra06AV.Pendiente
+            };
+
+            List<Proveedor06AV> proveedores;
+            List<string> conPedido;
+            try
+            {
+                proveedores = _proveedoresBLL.ObtenerActivos();
+                conPedido = _bll.ProveedoresConPedidoAbierto(orden.Detalles);
+            }
+            catch (Exception ex) { MostrarError(ex.Message); return; }
+
+            cotizador.Cargar(_pedidoEnArmado, proveedores, conPedido);
+            pnlLista.Visible = false;
+            pnlForm.Visible = false;
+            pnlRecepcion.Visible = false;
+            pnlCotizacion.Visible = true;
+            pnlCotizacion.BringToFront();
+        }
+
+        private void RegistrarPedido(CotizacionArmada06AV armada)
+        {
+            if (_pedidoEnArmado == null || armada?.Proveedor == null) return;
 
             try
             {
-                var cot = _bll.RegistrarCotizacion(_ocSel.Id, armada.Proveedor.Id,
-                                                   armada.Precios, armada.Condiciones);
+                var pedido = _bll.RegistrarPedidoCotizacion(armada.Proveedor.Cuit, armada.Precios, _pedidoEnArmado.FechaLimite,
+                                                            armada.Condiciones, UsuarioSesion06AV.Instancia().UsuarioActual);
+                _pedidoEnArmado = null;
                 ConfirmacionForm.MostrarInfo(
-                    t("pcf_cotp_ok", cot.Numero, armada.Proveedor.Nombre, armada.Costo.ToString("C0")),
+                    t("pcf_pedido_cot_ok", pedido.Numero, armada.Proveedor.Nombre, pedido.Costo.ToString("C0")),
                     t("pcf_compras_titulo"), ConfirmacionForm.TipoConfirmacion.Info, FindForm());
-
-                int numero = _ocSel.NumeroCompra;
                 MostrarLista();
                 CargarOrdenes();
-                SeleccionarOrden(numero);
             }
             catch (Exception ex) { MostrarError(ex.Message); }
         }
@@ -865,23 +846,6 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             catch (Exception ex) { MostrarError(ex.Message); }
         }
 
-        private void CrearOrden(OrdenArmada06AV orden)
-        {
-            if (orden == null || orden.Detalles == null || orden.Detalles.Count == 0) return;
-
-            try
-            {
-                var repositor = UsuarioSesion06AV.Instancia().UsuarioActual;
-                var oc = _bll.RegistrarOrdenCompra(orden.Detalles, orden.FechaLimite, repositor);
-                ConfirmacionForm.MostrarInfo(t("pcf_oc_creada", oc.NumeroCompra),
-                    t("pcf_compras_titulo"), ConfirmacionForm.TipoConfirmacion.Info, FindForm());
-                MostrarLista();
-                CargarOrdenes();
-                SeleccionarOrden(oc.NumeroCompra);
-            }
-            catch (Exception ex) { MostrarError(ex.Message); }
-        }
-
         #endregion
 
         #region Helpers visuales
@@ -946,7 +910,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             lblTitulo.Text = t("pcf_compras_titulo");
             lblBuscar.Text = t("buscar");
             btnActualizar.Text = t("pcf_actualizar");
-            btnNueva.Text = "＋ " + t("pcf_nueva_oc");
+            btnNueva.Text = "＋ " + t("pcf_nuevo_pedido_cot");
 
             int filtro = cboEstado.SelectedIndex;
             cboEstado.Items.Clear();

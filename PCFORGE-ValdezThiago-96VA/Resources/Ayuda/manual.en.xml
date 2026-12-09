@@ -160,71 +160,73 @@
 
   <seccion id="pn2" titulo="BP2 · Supply purchasing" flujo="true">
     <tema id="pn2_intro" titulo="How purchasing works" rol="Stock clerk, purchasing manager" pantalla="Purchasing" recorrido="pn2">
-      <resumen>Restocks components that fell below minimum stock, from the order until the goods enter the warehouse.</resumen>
-      <paso titulo="Purchase order (UC08)">The stock clerk builds the order with the missing items.</paso>
-      <paso titulo="Supplier (UC09)">An active supplier is chosen or a new one is added.</paso>
-      <paso titulo="Quote (UC10)">The price offered by each supplier is entered. Several offers can be compared.</paso>
-      <paso titulo="Approval (UC11)">The purchasing manager approves the best offer and the order is sent to the supplier.</paso>
-      <paso titulo="Receipt (UC12)">What arrived and the invoice are recorded; stock goes up and the order closes.</paso>
+      <resumen>Restocks components that fell below minimum stock: first a quote is requested and, only with the quote approved, the purchase order is issued.</resumen>
+      <paso titulo="Low stock">The system highlights components at or below minimum to alert the stock clerk.</paso>
+      <paso titulo="Supplier (UC08)">An active supplier is chosen or a new one is registered; no previous request is needed.</paso>
+      <paso titulo="Quote request (UC09)">The stock clerk asks a supplier for a quote: components, quantity, price and deadline. It is “Awaiting approval”.</paso>
+      <paso titulo="Approval (UC10)">The purchasing manager approves or rejects it; if rejected, a new request must be created.</paso>
+      <paso titulo="Purchase order (UC11)">With the request approved, the manager registers the purchase order and sends it to the supplier.</paso>
+      <paso titulo="Receipt and closing (UC12)">Received goods, delivery date, invoiced total and payment are checked; stock goes up and the order is “Finished”.</paso>
       <resultado>Stock is replenished and available for new sales (BP1).</resultado>
       <ver>cu08</ver>
     </tema>
-    <tema id="cu08" codigo="UC08" titulo="Register purchase order" rol="Stock clerk" pantalla="Purchasing › Purchasing" modulo="pcf_menu_compras" recorrido="pn2">
-      <resumen>Builds the request for the components that must be restocked.</resumen>
-      <paso titulo="Press New order">Components are listed; those below minimum are highlighted.</paso>
-      <paso titulo="Choose the missing items">One by one or with “Select all critical”.</paso>
-      <paso titulo="Enter each quantity">The quantity to order for each chosen component.</paso>
-      <paso titulo="Enter the deadline">Date the goods are needed.</paso>
-      <paso titulo="Press “Register order”">The purchase number is generated.</paso>
-      <valida>A component cannot be in two open orders at once: those already ordered appear disabled.</valida>
-      <resultado>The order is “Pending”, awaiting a quote.</resultado>
+    <tema id="cu08" codigo="UC08" titulo="Register / select supplier" rol="Stock clerk, purchasing manager" pantalla="Master data › Suppliers (or from the quote request)" modulo="pcf_menu_compras" recorrido="pn2">
+      <resumen>Keeps the suppliers that can be asked for a quote. It is independent: no previous request is required.</resumen>
+      <paso titulo="Open Suppliers and press New">Name, CUIT, email, phone and address.</paso>
+      <paso titulo="Or register it while purchasing">In the quote request, “New supplier” adds it without leaving.</paso>
+      <paso titulo="Choose an active supplier">Only active suppliers receive quote requests.</paso>
+      <valida>The CUIT is validated and cannot be repeated.</valida>
+      <valida>A supplier that already has an open request with those components is shown locked (RFN2).</valida>
+      <resultado>The supplier is available for quote requests.</resultado>
       <ver>cu09</ver>
-      <ver>stock</ver>
-    </tema>
-    <tema id="cu09" codigo="UC09" titulo="Register / select supplier" rol="Stock clerk" pantalla="Purchasing › Purchasing (“Request quote”) or Master data › Suppliers" modulo="pcf_menu_compras" recorrido="pn2">
-      <resumen>Defines which supplier is asked for a price.</resumen>
-      <antes>“Pending” purchase order (UC08).</antes>
-      <paso titulo="Select the order and press “Request quote”">The quote entry opens.</paso>
-      <paso titulo="Choose an active supplier">From the list of suppliers able to meet the demand.</paso>
-      <paso titulo="If it does not exist, register it">“New supplier”: name, tax ID, email, phone and address.</paso>
-      <valida>The tax ID is validated and cannot repeat.</valida>
-      <valida>A supplier that already has an open offer for that order appears locked.</valida>
-      <resultado>The supplier is linked to the order's quote.</resultado>
-      <ver>cu10</ver>
       <ver>proveedores</ver>
     </tema>
-    <tema id="cu10" codigo="UC10" titulo="Create quotation request" rol="Stock clerk" pantalla="Purchasing › Purchasing or Purchasing › Quotes" modulo="pcf_menu_compras" recorrido="pn2">
-      <resumen>Records how much the supplier charges for each item of the order.</resumen>
-      <antes>Supplier chosen (UC09).</antes>
-      <paso titulo="Enter each item's unit price">The offer total is calculated automatically.</paso>
-      <paso titulo="Review the summary">Purchase number, items, total offered and terms.</paso>
-      <paso titulo="Press “Register quote”">The offer is recorded.</paso>
-      <paso titulo="Add other offers (optional)">From Quotes › “Add another quote” to compare suppliers.</paso>
-      <valida>It cannot be recorded if any item's price is missing.</valida>
-      <resultado>The quote is “Awaiting approval” for the purchasing manager.</resultado>
-      <ver>cu11</ver>
+    <tema id="cu09" codigo="UC09" titulo="Create quote request" rol="Stock clerk" pantalla="Purchasing › Purchasing (“New quote request”)" modulo="pcf_menu_compras" recorrido="pn2">
+      <resumen>Asks a supplier for prices for the components that must be restocked.</resumen>
+      <antes>Components below minimum stock (highlighted in Purchasing).</antes>
+      <paso titulo="Press “New quote request”">Components are listed; those below minimum are highlighted.</paso>
+      <paso titulo="Choose components and quantity">One by one or with “Select all critical”.</paso>
+      <paso titulo="Enter the deadline">When the goods are needed.</paso>
+      <paso titulo="Choose the supplier">An active one, or register it right there (UC08).</paso>
+      <paso titulo="Enter each component's unit price">The total is calculated automatically; you can add conditions.</paso>
+      <paso titulo="Press “Register request”">The number (CO-…) is generated with the issue date.</paso>
+      <valida>A component already in a sent purchase order is disabled (RFN2).</valida>
+      <valida>It cannot be registered if any component price is missing.</valida>
+      <resultado>The request is “Awaiting approval” for the purchasing manager.</resultado>
+      <ver>cu10</ver>
       <ver>cotizaciones</ver>
     </tema>
-    <tema id="cu11" codigo="UC11" titulo="Approve quotation request" rol="Purchasing manager" pantalla="Purchasing › Purchasing" modulo="pcf_menu_compras" recorrido="pn2">
-      <resumen>Decides which supplier to buy from.</resumen>
-      <antes>At least one quote “Awaiting approval” (UC10).</antes>
-      <paso titulo="Select the order">Its offers are shown with items, prices and supplier.</paso>
-      <paso titulo="Compare the offers">Total, price per item and supplier.</paso>
-      <paso titulo="Approve or reject">“Approve” on the chosen offer, or “Reject” if it does not suit.</paso>
-      <resultado>The approved offer is awarded: the purchase order is sent to the supplier and becomes “Sent”.</resultado>
-      <problema sintoma="No offer is good enough">Reject them: the system notifies the stock clerk to request another quote (UC10).</problema>
+    <tema id="cu10" codigo="UC10" titulo="Approve / reject quote request" rol="Purchasing manager" pantalla="Purchasing › Quotes" modulo="pcf_menu_compras" recorrido="pn2">
+      <resumen>The purchasing manager checks the request before buying.</resumen>
+      <antes>Quote request “Awaiting approval” (UC09).</antes>
+      <paso titulo="Select the request">Supplier, components, quantities, prices and deadline. Requests for the same components to other suppliers are compared.</paso>
+      <paso titulo="Approve or reject">“Approve” sets it “Approved” and records who approved it; “Reject” sets it “Rejected”.</paso>
+      <valida>If the approver is the same person who requested the quote, the system warns (segregation of duties).</valida>
+      <resultado>Approved: ready for the purchase order (UC11). Rejected: a new request must be created (UC09).</resultado>
+      <problema sintoma="The request was rejected">In Quotes, “Create a new request” with the same components, to the same or another supplier.</problema>
+      <ver>cu11</ver>
+    </tema>
+    <tema id="cu11" codigo="UC11" titulo="Register purchase order" rol="Purchasing manager" pantalla="Purchasing › Quotes" modulo="pcf_menu_compras" recorrido="pn2">
+      <resumen>With the quote approved, issues the purchase order and sends it to the supplier.</resumen>
+      <antes>Quote request “Approved” (UC10).</antes>
+      <paso titulo="Select the approved request">Registering the order is also offered right after approval.</paso>
+      <paso titulo="Press “Register purchase order”">The order takes purchase number, supplier, components, quantities, deadline and requesting stock clerk.</paso>
+      <paso titulo="Send it to the supplier">The voucher is offered to print or send.</paso>
+      <valida>RFN2: a component cannot be in two purchase orders in progress.</valida>
+      <valida>Other open requests for those components are rejected.</valida>
+      <resultado>The order is “Sent”, waiting for the goods.</resultado>
       <ver>cu12</ver>
     </tema>
     <tema id="cu12" codigo="UC12" titulo="Receive supplies and close purchase order" rol="Stock clerk" pantalla="Purchasing › Purchasing" modulo="pcf_menu_compras" recorrido="pn2">
-      <resumen>Records the goods that arrived and the supplier invoice; replenishes stock.</resumen>
+      <resumen>Checks the goods that arrived, the supplier invoice and payment; replenishes stock.</resumen>
       <antes>“Sent” order (UC11).</antes>
       <paso titulo="Select the order and press “Receive supplies”">The receipt opens.</paso>
-      <paso titulo="Mark what arrived">“Everything arrived”, “Nothing arrived” or the quantity received per item.</paso>
-      <paso titulo="Enter the supplier invoice">Number, date and invoiced total.</paso>
+      <paso titulo="Check what arrived">“Everything arrived”, “Nothing arrived” or the quantity received per component.</paso>
+      <paso titulo="Enter delivery and invoice">Delivery date, invoice number and invoiced total.</paso>
       <paso titulo="Confirm the receipt">Stock goes up only by what was received.</paso>
-      <paso titulo="Close or record the payment">If the rest will not arrive, “Close short”. The supplier payment is recorded with “Record payment”.</paso>
+      <paso titulo="Record the payment">“Record payment”: amount paid and payment date. If the rest will not arrive, “Close short”.</paso>
       <valida>If the invoiced total differs from the quote, the system shows the difference before confirming.</valida>
-      <resultado>The order is “Finished” (or “Partially received” if something is missing) and restocked items are available again for BP1.</resultado>
+      <resultado>With everything received, the order is “Finished” with its closing date (or “Partially received” if something is missing) and restocked items are available again for BP1.</resultado>
       <ver>rep_proveedores</ver>
     </tema>
   </seccion>
@@ -305,15 +307,17 @@
       <resumen>Shows, per component, physical stock, stock reserved by sales and free stock.</resumen>
       <paso titulo="Find the component">By code or description.</paso>
       <paso titulo="Read the columns">Free = physical − reserved. That is what can be sold.</paso>
-      <paso titulo="Highlighted rows">Those below minimum: they should be restocked (UC08).</paso>
+      <paso titulo="Highlighted rows">Those below minimum: ask for a quote (UC09).</paso>
       <resultado>You know what can be sold and what must be bought.</resultado>
       <ver>cu08</ver>
     </tema>
     <tema id="cotizaciones" titulo="Quotes" rol="Stock clerk, purchasing manager" pantalla="Purchasing › Quotes" modulo="pcf_menu_cotizaciones">
-      <resumen>Gathers pending orders and the offers received from each supplier.</resumen>
-      <paso titulo="Orders">Choose a pending order and “Request a quote from a supplier”.</paso>
-      <paso titulo="Offers received">Compare each order's offers and add others with “Add another quote”.</paso>
-      <resultado>The offers are ready for approval (UC11).</resultado>
+      <resumen>Gathers quote requests and their status: awaiting approval, approved, with purchase order or rejected.</resumen>
+      <paso titulo="Requests">Filter by status and choose a request to see its detail and compare it with others for the same components.</paso>
+      <paso titulo="Approve / reject">The purchasing manager resolves each request (UC10).</paso>
+      <paso titulo="Purchase order">On an approved request, “Register purchase order” (UC11).</paso>
+      <paso titulo="Another supplier">“Ask another supplier” creates another request for the same components to compare prices.</paso>
+      <resultado>Every purchase order comes from an approved quote.</resultado>
       <ver>cu10</ver>
     </tema>
     <tema id="recibos" titulo="Deposit receipts" rol="Receptionist" pantalla="Sales › Deposit receipts" modulo="pcf_menu_recibos">
@@ -436,7 +440,7 @@
       <ver>usuarios</ver>
     </tema>
     <tema id="faq_sin_stock" titulo="I cannot sell because stock is missing">
-      <resumen>Check free stock (physical minus reserved). If it is not enough, choose another compatible part or create a purchase order (UC08); once received, the stock is available again.</resumen>
+      <resumen>Check free stock (physical minus reserved). If it is not enough, choose another compatible part or create a quote request (UC09); once received, the stock is available again.</resumen>
       <ver>stock</ver>
       <ver>cu08</ver>
     </tema>

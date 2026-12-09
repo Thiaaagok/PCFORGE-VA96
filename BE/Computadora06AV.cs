@@ -5,7 +5,8 @@ namespace BE
 {
     public class Computadora06AV
     {
-        public int Id { get; set; }
+        /// <summary>Clave primaria natural: "PC-000001", generada por la secuencia Seq_NumeroComputadora.</summary>
+        public string Codigo { get; set; }
 
         public string Nombre { get; set; }
 

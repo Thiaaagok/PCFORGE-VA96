@@ -29,11 +29,9 @@ GO
 -- ── Tabla histórica ──────────────────────────────────────────
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'Componentes_C')
 CREATE TABLE Componentes_C (
-    IdHistorico      INT IDENTITY(1,1) NOT NULL
-        CONSTRAINT PK_Componentes_C PRIMARY KEY,
     CodigoComponente NVARCHAR(50)   NOT NULL,
     Fecha            DATE           NOT NULL,
-    Hora             TIME(0)        NOT NULL,
+    Hora             TIME(7)        NOT NULL,
     Descripcion      NVARCHAR(200)  NOT NULL,
     Tipo             INT            NOT NULL,
     Marca            NVARCHAR(100)  NULL,
@@ -43,6 +41,8 @@ CREATE TABLE Componentes_C (
     StockMinimo      INT            NOT NULL,
     Bit_Lo_Bo        BIT            NOT NULL CONSTRAINT DF_CompC_BitLoBo DEFAULT (0),
     Act              BIT            NOT NULL CONSTRAINT DF_CompC_Act     DEFAULT (0),
+    -- PK natural compuesta: componente + instante del cambio (no hay Id autonumerico).
+    CONSTRAINT PK_Componentes_C PRIMARY KEY (CodigoComponente, Fecha, Hora),
     CONSTRAINT FK_Componentes_C_Componentes
         FOREIGN KEY (CodigoComponente) REFERENCES Componentes(Codigo)
 );
@@ -74,7 +74,7 @@ BEGIN
                                Bit_Lo_Bo, Act)
     SELECT i.Codigo,
            CAST(GETDATE() AS DATE),
-           CAST(GETDATE() AS TIME(0)),
+           CAST(SYSDATETIME() AS TIME(7)),
            i.Descripcion, i.Tipo, i.Marca, i.Modelo, i.PrecioUnitario,
            i.Stock, i.StockMinimo, i.Bit_Lo_Bo, 1
     FROM   INSERTED i;
@@ -137,7 +137,7 @@ BEGIN
                                Bit_Lo_Bo, Act)
     SELECT i.Codigo,
            CAST(GETDATE() AS DATE),
-           CAST(GETDATE() AS TIME(0)),
+           CAST(SYSDATETIME() AS TIME(7)),
            i.Descripcion, i.Tipo, i.Marca, i.Modelo, i.PrecioUnitario,
            i.Stock, i.StockMinimo, i.Bit_Lo_Bo, 1
     FROM   INSERTED i
@@ -169,7 +169,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT C.IdHistorico, C.CodigoComponente, C.Fecha, C.Hora, C.Descripcion,
+    SELECT C.CodigoComponente, C.Fecha, C.Hora, C.Descripcion,
            C.Tipo, C.Marca, C.Modelo, C.PrecioUnitario, C.Stock, C.StockMinimo,
            C.Bit_Lo_Bo, C.Act
     FROM   Componentes_C C
@@ -177,7 +177,7 @@ BEGIN
       AND  (@Descripcion IS NULL OR C.Descripcion      LIKE '%' + @Descripcion + '%')
       AND  (@FechaIni    IS NULL OR C.Fecha >= @FechaIni)
       AND  (@FechaFin    IS NULL OR C.Fecha <= @FechaFin)
-    ORDER BY C.CodigoComponente, C.Fecha DESC, C.Hora DESC, C.IdHistorico DESC;
+    ORDER BY C.CodigoComponente, C.Fecha DESC, C.Hora DESC;
 END
 GO
 
@@ -186,7 +186,7 @@ GO
 --  UPDATE hace el intercambio. La versión restaurada pasa a ser la vigente y
 --  la que estaba vigente queda como anterior (se puede volver a activar).
 CREATE OR ALTER PROCEDURE sp_ComponentesC_Activar
-    @IdHistorico INT
+    @CodigoComponente NVARCHAR(50), @Fecha DATE, @Hora TIME(7)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -202,7 +202,7 @@ BEGIN
            @Stock = Stock, @StockMinimo = StockMinimo, @BitLoBo = Bit_Lo_Bo,
            @Act = Act
     FROM   Componentes_C
-    WHERE  IdHistorico = @IdHistorico;
+    WHERE  CodigoComponente = @CodigoComponente AND Fecha = @Fecha AND Hora = @Hora;
 
     IF @Codigo IS NULL
         THROW 51011, 'No existe el registro histórico indicado.', 1;
@@ -233,7 +233,7 @@ INSERT INTO Componentes_C (CodigoComponente, Fecha, Hora, Descripcion, Tipo,
                            Bit_Lo_Bo, Act)
 SELECT c.Codigo,
        CAST(GETDATE() AS DATE),
-       CAST(GETDATE() AS TIME(0)),
+       CAST(SYSDATETIME() AS TIME(7)),
        c.Descripcion, c.Tipo, c.Marca, c.Modelo, c.PrecioUnitario,
        c.Stock, c.StockMinimo, c.Bit_Lo_Bo, 1
 FROM   Componentes c
@@ -244,9 +244,9 @@ GO
 -- ── Depuración: deja solo la versión anterior más reciente ──
 --  Bases creadas con el trigger viejo guardaban todas las versiones.
 ;WITH Anteriores AS (
-    SELECT IdHistorico,
+    SELECT CodigoComponente, Fecha, Hora,
            ROW_NUMBER() OVER (PARTITION BY CodigoComponente
-                              ORDER BY Fecha DESC, Hora DESC, IdHistorico DESC) AS n
+                              ORDER BY Fecha DESC, Hora DESC) AS n
     FROM   Componentes_C
     WHERE  Act = 0
 )

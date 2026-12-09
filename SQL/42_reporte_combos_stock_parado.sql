@@ -35,7 +35,7 @@ BEGIN
                SUM(cc.Cantidad)                                              AS VendidasTotal,
                SUM(CASE WHEN v.FechaVenta >= @Desde THEN cc.Cantidad ELSE 0 END) AS VendidasVentana
         FROM   Ventas v
-        JOIN   ComputadoraComponentes cc ON cc.IdComputadora = v.IdComputadora
+        JOIN   ComputadoraComponentes cc ON cc.CodigoComputadora = v.CodigoComputadora
         WHERE  v.Estado <> 4
         GROUP BY cc.CodigoComponente
     ),
@@ -83,8 +83,8 @@ BEGIN
     SET NOCOUNT ON;
     SELECT a.CodigoComponente AS CodigoA, b.CodigoComponente AS CodigoB, COUNT(*) AS Veces
     FROM   Ventas v
-    JOIN   ComputadoraComponentes a ON a.IdComputadora = v.IdComputadora
-    JOIN   ComputadoraComponentes b ON b.IdComputadora = v.IdComputadora
+    JOIN   ComputadoraComponentes a ON a.CodigoComputadora = v.CodigoComputadora
+    JOIN   ComputadoraComponentes b ON b.CodigoComputadora = v.CodigoComputadora
                                    AND a.CodigoComponente < b.CodigoComponente
     WHERE  v.Estado <> 4
     GROUP BY a.CodigoComponente, b.CodigoComponente;

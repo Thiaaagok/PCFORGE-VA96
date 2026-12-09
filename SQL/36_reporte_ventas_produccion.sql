@@ -13,7 +13,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes
                WHERE name = 'IX_Ventas_FechaVenta' AND object_id = OBJECT_ID('Ventas'))
     CREATE NONCLUSTERED INDEX IX_Ventas_FechaVenta
         ON Ventas (FechaVenta)
-        INCLUDE (DniCliente, IdComputadora, FechaEntregaEstimada, Estado, UsuarioRegistro);
+        INCLUDE (DniCliente, CodigoComputadora, FechaEntregaEstimada, Estado, UsuarioRegistro);
 GO
 
 -- Una fila por venta. @Desde y @Hasta son inclusivos; los demás filtros en NULL no filtran.
@@ -58,10 +58,10 @@ BEGIN
             COALESCE(op.FechaEntregaEstimada, v.FechaEntregaEstimada) AS FechaEntregaComprometida
     FROM    Ventas v
             INNER JOIN Clientes     c  ON c.Dni = v.DniCliente
-            INNER JOIN Computadoras pc ON pc.Id = v.IdComputadora
-            LEFT  JOIN ModelosEstandar   m  ON m.Id = pc.IdModeloOrigen
+            INNER JOIN Computadoras pc ON pc.Codigo = v.CodigoComputadora
+            LEFT  JOIN ModelosEstandar   m  ON m.Nombre = pc.NombreModelo
             LEFT  JOIN OrdenesProduccion op ON op.NumeroVenta = v.NumeroVenta
-            LEFT  JOIN LineasEnsamblaje  l  ON l.Id = op.IdLinea
+            LEFT  JOIN LineasEnsamblaje  l  ON l.Nombre = op.NombreLinea
             OUTER APPLY (
                 SELECT  SUM(CASE WHEN p.Tipo = 0 THEN p.Monto ELSE 0 END) AS Sena,
                         SUM(CASE WHEN p.Tipo = 1 THEN p.Monto ELSE 0 END) AS SaldoCobrado,

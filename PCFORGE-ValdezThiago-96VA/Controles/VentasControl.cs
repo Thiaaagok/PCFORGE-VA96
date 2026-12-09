@@ -342,7 +342,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
                     Etiqueta = m.PrecioTotal.ToString("C0"),
                     Icono = IconoPcf06AV.Caja,
                     Width = 300,
-                    Seleccionada = _modeloElegido != null && _modeloElegido.Id == m.Id
+                    Seleccionada = _modeloElegido != null && _modeloElegido.Nombre == m.Nombre
                 };
                 ModeloEstandar06AV mLocal = m;
                 tarjeta.Elegida += (s, e) => ElegirModelo(mLocal);
@@ -357,7 +357,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             _modeloElegido = modelo;
             foreach (Control c in flpModelos.Controls)
                 if (c is TarjetaOpcion06AV t)
-                    t.Seleccionada = t.Valor is ModeloEstandar06AV m && modelo != null && m.Id == modelo.Id;
+                    t.Seleccionada = t.Valor is ModeloEstandar06AV m && modelo != null && m.Nombre == modelo.Nombre;
             AplicarModeloSeleccionado();
         }
 

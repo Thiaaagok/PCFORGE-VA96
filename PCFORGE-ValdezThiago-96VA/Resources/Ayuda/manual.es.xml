@@ -167,71 +167,73 @@
 
   <seccion id="pn2" titulo="PN2 · Compra de insumos" flujo="true">
     <tema id="pn2_intro" titulo="Cómo funciona la compra" rol="Repositor, gerente de compras" pantalla="Compra" recorrido="pn2">
-      <resumen>Repone los componentes que quedaron bajo el stock mínimo, desde el pedido hasta que la mercadería entra al depósito.</resumen>
-      <paso titulo="Orden de compra (CU08)">El repositor arma la orden con los faltantes.</paso>
-      <paso titulo="Proveedor (CU09)">Se elige un proveedor activo o se da de alta uno nuevo.</paso>
-      <paso titulo="Cotización (CU10)">Se carga el precio que ofrece cada proveedor. Se pueden comparar varias ofertas.</paso>
-      <paso titulo="Aprobación (CU11)">El gerente de compras aprueba la mejor oferta y se emite la orden al proveedor.</paso>
-      <paso titulo="Recepción (CU12)">Se registra lo que llegó y la factura; el stock sube y la orden se cierra.</paso>
+      <resumen>Repone los componentes que quedaron bajo el stock mínimo: primero se cotiza y, recién con la cotización aprobada, se emite la orden de compra.</resumen>
+      <paso titulo="Stock bajo">El sistema resalta los componentes en o por debajo del mínimo para alertar al repositor.</paso>
+      <paso titulo="Proveedor (CU08)">Se elige un proveedor activo o se registra uno nuevo; no hace falta ningún pedido previo.</paso>
+      <paso titulo="Pedido de cotización (CU09)">El repositor pide cotización a un proveedor: componentes, cantidad, precio y fecha límite. Queda «Por aprobar».</paso>
+      <paso titulo="Aprobación (CU10)">El gerente de compras lo aprueba o lo desaprueba; si lo desaprueba, hay que generar un pedido nuevo.</paso>
+      <paso titulo="Orden de compra (CU11)">Con el pedido aprobado, el gerente registra la orden de compra y la envía al proveedor.</paso>
+      <paso titulo="Recepción y cierre (CU12)">Se verifica lo recibido, la fecha de entrega, el total facturado y el pago; el stock sube y la orden queda «Finalizada».</paso>
       <resultado>El stock queda repuesto y disponible para nuevas ventas (PN1).</resultado>
       <ver>cu08</ver>
     </tema>
-    <tema id="cu08" codigo="CU08" titulo="Registrar orden de compra" rol="Repositor" pantalla="Compra › Compras" modulo="pcf_menu_compras" recorrido="pn2">
-      <resumen>Arma el pedido de los componentes que hay que reponer.</resumen>
-      <paso titulo="Presioná Nueva orden">Se listan los componentes; los que están bajo el mínimo aparecen resaltados.</paso>
-      <paso titulo="Elegí los faltantes">Uno por uno o con «Elegir todos los críticos».</paso>
-      <paso titulo="Indicá la cantidad de cada uno">La cantidad a pedir de cada componente elegido.</paso>
-      <paso titulo="Ingresá la fecha límite">Fecha en la que se necesita la mercadería.</paso>
-      <paso titulo="Presioná «Registrar orden»">Se genera el número de compra.</paso>
-      <valida>Un componente no puede estar en dos órdenes abiertas a la vez: los ya pedidos aparecen deshabilitados.</valida>
-      <resultado>La orden queda «Pendiente», esperando cotización.</resultado>
-      <ver>cu09</ver>
-      <ver>stock</ver>
-    </tema>
-    <tema id="cu09" codigo="CU09" titulo="Registrar / seleccionar proveedor" rol="Repositor" pantalla="Compra › Compras («Pedir cotización») o Maestro › Proveedores" modulo="pcf_menu_compras" recorrido="pn2">
-      <resumen>Define a qué proveedor se le pide precio.</resumen>
-      <antes>Orden de compra «Pendiente» (CU08).</antes>
-      <paso titulo="Seleccioná la orden y presioná «Pedir cotización»">Se abre la carga de la cotización.</paso>
-      <paso titulo="Elegí un proveedor activo">De la lista de proveedores que pueden cumplir la demanda.</paso>
-      <paso titulo="Si no existe, registralo">«Nuevo proveedor»: nombre, CUIT, email, teléfono y dirección.</paso>
+    <tema id="cu08" codigo="CU08" titulo="Registrar / seleccionar proveedor" rol="Repositor, gerente de compras" pantalla="Maestro › Proveedores (o desde el pedido de cotización)" modulo="pcf_menu_compras" recorrido="pn2">
+      <resumen>Mantiene los proveedores a los que se les puede pedir cotización. Es independiente: no requiere ningún pedido previo.</resumen>
+      <paso titulo="Abrí Proveedores y presioná Nuevo">Nombre, CUIT, email, teléfono y dirección.</paso>
+      <paso titulo="O registralo durante la compra">En el pedido de cotización, «Nuevo proveedor» lo da de alta sin salir.</paso>
+      <paso titulo="Elegí un proveedor activo">Sólo los activos reciben pedidos de cotización.</paso>
       <valida>El CUIT se valida y no puede repetirse.</valida>
-      <valida>Un proveedor que ya tiene una oferta abierta para esa orden aparece bloqueado.</valida>
-      <resultado>El proveedor queda asociado a la cotización de la orden.</resultado>
-      <ver>cu10</ver>
+      <valida>Un proveedor que ya tiene un pedido abierto con esos componentes aparece bloqueado (RFN2).</valida>
+      <resultado>El proveedor queda disponible para los pedidos de cotización.</resultado>
+      <ver>cu09</ver>
       <ver>proveedores</ver>
     </tema>
-    <tema id="cu10" codigo="CU10" titulo="Generar solicitud de cotización" rol="Repositor" pantalla="Compra › Compras o Compra › Cotizaciones" modulo="pcf_menu_compras" recorrido="pn2">
-      <resumen>Registra cuánto cobra el proveedor por cada insumo de la orden.</resumen>
-      <antes>Proveedor elegido (CU09).</antes>
-      <paso titulo="Cargá el precio unitario de cada insumo">El total de la oferta se calcula solo.</paso>
-      <paso titulo="Revisá el resumen">Número de compra, insumos, total ofrecido y condiciones.</paso>
-      <paso titulo="Presioná «Registrar cotización»">La oferta queda registrada.</paso>
-      <paso titulo="Sumá otras ofertas (opcional)">Desde Cotizaciones › «Sumar otra oferta» para comparar proveedores.</paso>
-      <valida>No se puede registrar si falta el precio de algún ítem.</valida>
-      <resultado>La cotización queda «Por aprobar» para el gerente de compras.</resultado>
-      <ver>cu11</ver>
+    <tema id="cu09" codigo="CU09" titulo="Generar pedido de cotización" rol="Repositor" pantalla="Compra › Compras («Nuevo pedido de cotización»)" modulo="pcf_menu_compras" recorrido="pn2">
+      <resumen>Pide precio a un proveedor por los componentes que hay que reponer.</resumen>
+      <antes>Componentes bajo el stock mínimo (resaltados en Compras).</antes>
+      <paso titulo="Presioná «Nuevo pedido de cotización»">Se listan los componentes; los que están bajo el mínimo aparecen resaltados.</paso>
+      <paso titulo="Elegí los componentes y la cantidad">Uno por uno o con «Elegir todos los críticos».</paso>
+      <paso titulo="Ingresá la fecha límite">Para cuándo se necesita la mercadería.</paso>
+      <paso titulo="Elegí el proveedor">Uno activo, o registralo ahí mismo (CU08).</paso>
+      <paso titulo="Cargá el precio unitario de cada componente">El total se calcula solo; podés agregar condiciones.</paso>
+      <paso titulo="Presioná «Registrar pedido»">Se genera el número (CO-…) con la fecha de emisión.</paso>
+      <valida>Un componente que ya está en una orden de compra enviada aparece deshabilitado (RFN2).</valida>
+      <valida>No se puede registrar si falta el precio de algún componente.</valida>
+      <resultado>El pedido queda «Por aprobar» para el gerente de compras.</resultado>
+      <ver>cu10</ver>
       <ver>cotizaciones</ver>
     </tema>
-    <tema id="cu11" codigo="CU11" titulo="Aprobar solicitud de cotización" rol="Gerente de compras" pantalla="Compra › Compras" modulo="pcf_menu_compras" recorrido="pn2">
-      <resumen>Decide a qué proveedor se le compra.</resumen>
-      <antes>Al menos una cotización «Por aprobar» (CU10).</antes>
-      <paso titulo="Seleccioná la orden">Se muestran sus ofertas con insumos, precios y proveedor.</paso>
-      <paso titulo="Compará las ofertas">Total, precio por ítem y proveedor.</paso>
-      <paso titulo="Aprobá o rechazá">«Aprobar» en la oferta elegida, o «Rechazar» si no conviene.</paso>
-      <resultado>La oferta aprobada se adjudica: se emite la orden de compra al proveedor y la orden pasa a «Enviada».</resultado>
-      <problema sintoma="Ninguna oferta conviene">Rechazalas: el sistema avisa al repositor para pedir otra cotización (CU10).</problema>
+    <tema id="cu10" codigo="CU10" titulo="Aprobar / desaprobar pedido de cotización" rol="Gerente de compras" pantalla="Compra › Cotizaciones" modulo="pcf_menu_compras" recorrido="pn2">
+      <resumen>El gerente de compras verifica el pedido antes de comprar.</resumen>
+      <antes>Pedido de cotización «Por aprobar» (CU09).</antes>
+      <paso titulo="Seleccioná el pedido">Proveedor, componentes, cantidades, precios y fecha límite. Si hay pedidos de los mismos componentes a otros proveedores, se comparan.</paso>
+      <paso titulo="Aprobá o desaprobá">«Aprobar» lo deja «Aprobado» y registra quién lo aprobó; «Desaprobar» lo deja «Desaprobada».</paso>
+      <valida>Si quien aprueba es el mismo que pidió la cotización, el sistema advierte (control por oposición).</valida>
+      <resultado>Aprobado: queda listo para la orden de compra (CU11). Desaprobada: hay que generar un pedido nuevo (CU09).</resultado>
+      <problema sintoma="El pedido fue desaprobado">En Cotizaciones, «Generar un nuevo pedido» con los mismos componentes, al mismo u otro proveedor.</problema>
+      <ver>cu11</ver>
+    </tema>
+    <tema id="cu11" codigo="CU11" titulo="Registrar orden de compra" rol="Gerente de compras" pantalla="Compra › Cotizaciones" modulo="pcf_menu_compras" recorrido="pn2">
+      <resumen>Con la cotización aprobada, emite la orden de compra y la envía al proveedor.</resumen>
+      <antes>Pedido de cotización «Aprobado» (CU10).</antes>
+      <paso titulo="Seleccioná el pedido aprobado">También se ofrece registrar la orden apenas se aprueba.</paso>
+      <paso titulo="Presioná «Registrar orden de compra»">La orden toma número de compra, proveedor, componentes, cantidades, fecha límite y repositor solicitante.</paso>
+      <paso titulo="Enviala al proveedor">Se ofrece el comprobante para imprimir o enviar.</paso>
+      <valida>RFN2: un componente no puede estar en dos órdenes de compra en curso.</valida>
+      <valida>Los demás pedidos abiertos de esos componentes quedan desaprobados.</valida>
+      <resultado>La orden queda «Enviada», esperando la mercadería.</resultado>
       <ver>cu12</ver>
     </tema>
     <tema id="cu12" codigo="CU12" titulo="Recibir insumos y cerrar orden de compra" rol="Repositor" pantalla="Compra › Compras" modulo="pcf_menu_compras" recorrido="pn2">
-      <resumen>Registra la mercadería que llegó y la factura del proveedor; repone el stock.</resumen>
+      <resumen>Verifica la mercadería que llegó, la factura y el pago del proveedor; repone el stock.</resumen>
       <antes>Orden «Enviada» (CU11).</antes>
       <paso titulo="Seleccioná la orden y presioná «Recibir insumos»">Se abre la recepción.</paso>
-      <paso titulo="Marcá lo que llegó">«Llegó todo», «No llegó nada» o la cantidad recibida de cada ítem.</paso>
-      <paso titulo="Cargá la factura del proveedor">Número, fecha y total facturado.</paso>
-      <paso titulo="Confirmá la recepción">El stock sube solo con lo recibido.</paso>
-      <paso titulo="Cerrá o registrá el pago">Si el resto no va a llegar, «Cerrar con faltante». El pago al proveedor se registra con «Registrar pago».</paso>
+      <paso titulo="Verificá lo que llegó">«Llegó todo», «No llegó nada» o la cantidad recibida de cada componente.</paso>
+      <paso titulo="Cargá la entrega y la factura">Fecha de entrega, número de factura y total facturado.</paso>
+      <paso titulo="Confirmá la recepción">El stock sube sólo con lo recibido.</paso>
+      <paso titulo="Registrá el pago">«Registrar pago»: monto abonado y fecha de pago. Si el resto no va a llegar, «Cerrar con faltante».</paso>
       <valida>Si el total facturado no coincide con lo cotizado, el sistema muestra la diferencia antes de confirmar.</valida>
-      <resultado>La orden queda «Finalizada» (o «Recibida parcial» si falta algo) y el stock repuesto vuelve a estar disponible para PN1.</resultado>
+      <resultado>Con todo recibido, la orden queda «Finalizada» con su fecha de cierre (o «Recibida parcial» si falta algo) y el stock repuesto vuelve a estar disponible para PN1.</resultado>
       <ver>rep_proveedores</ver>
     </tema>
   </seccion>
@@ -312,15 +314,17 @@
       <resumen>Muestra, por componente, el stock físico, el reservado por ventas y el libre.</resumen>
       <paso titulo="Buscá el componente">Por código o descripción.</paso>
       <paso titulo="Leé las columnas">Libre = físico − reservado. Es lo que se puede vender.</paso>
-      <paso titulo="Resaltados">Los que están bajo el mínimo: conviene reponerlos (CU08).</paso>
+      <paso titulo="Resaltados">Los que están bajo el mínimo: conviene pedir cotización (CU09).</paso>
       <resultado>Sabés qué se puede vender y qué hay que comprar.</resultado>
       <ver>cu08</ver>
     </tema>
     <tema id="cotizaciones" titulo="Cotizaciones" rol="Repositor, gerente de compras" pantalla="Compra › Cotizaciones" modulo="pcf_menu_cotizaciones">
-      <resumen>Reúne las órdenes pendientes y las ofertas recibidas de cada proveedor.</resumen>
-      <paso titulo="Órdenes">Elegí una orden pendiente y «Pedir cotización a un proveedor».</paso>
-      <paso titulo="Ofertas recibidas">Compará las ofertas de cada orden y sumá otras con «Sumar otra oferta».</paso>
-      <resultado>Las ofertas quedan listas para la aprobación (CU11).</resultado>
+      <resumen>Reúne los pedidos de cotización y su estado: por aprobar, aprobados, con orden de compra o desaprobados.</resumen>
+      <paso titulo="Pedidos">Filtrá por estado y elegí un pedido para ver su detalle y compararlo con otros de los mismos componentes.</paso>
+      <paso titulo="Aprobar / desaprobar">El gerente de compras resuelve cada pedido (CU10).</paso>
+      <paso titulo="Orden de compra">Sobre un pedido aprobado, «Registrar orden de compra» (CU11).</paso>
+      <paso titulo="Otro proveedor">«Pedir a otro proveedor» genera otro pedido de los mismos componentes para comparar precios.</paso>
+      <resultado>Toda orden de compra nace de una cotización aprobada.</resultado>
       <ver>cu10</ver>
     </tema>
     <tema id="recibos" titulo="Recibos de seña" rol="Recepcionista" pantalla="Venta › Recibos de seña" modulo="pcf_menu_recibos">
@@ -443,7 +447,7 @@
       <ver>usuarios</ver>
     </tema>
     <tema id="faq_sin_stock" titulo="No puedo vender porque falta stock">
-      <resumen>Consultá el stock libre (físico menos reservado). Si no alcanza, elegí otra pieza compatible o generá una orden de compra (CU08); al recibirla el stock vuelve a estar disponible.</resumen>
+      <resumen>Consultá el stock libre (físico menos reservado). Si no alcanza, elegí otra pieza compatible o generá un pedido de cotización (CU09); al recibirla el stock vuelve a estar disponible.</resumen>
       <ver>stock</ver>
       <ver>cu08</ver>
     </tema>

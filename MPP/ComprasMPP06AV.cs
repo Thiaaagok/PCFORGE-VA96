@@ -19,13 +19,21 @@ namespace MPP
         private readonly UsuariosMPP06AV _usuarios = new UsuariosMPP06AV();
         private readonly GeneradorCodigo06AV _gen = new GeneradorCodigo06AV();
 
-        public void AgregarOrdenCompra(OrdenCompra06AV oc)
+        public void RegistrarOrdenDesdeCotizacion(OrdenCompra06AV oc, string numeroCotizacion)
         {
             if (string.IsNullOrEmpty(oc.Id)) oc.Id = _gen.Generar("OC");
-            oc.NumeroCompra = _dal.AgregarOrdenCompra(oc.Id, oc.FechaLimite, oc.RepositorSolicitante?.Dni);
-            foreach (DetalleComponente06AV d in oc.ComponentesFaltantes)
-                _dal.AgregarDetalle(oc.Id, d.Componente.Codigo, d.Cantidad);
+            try
+            {
+                oc.NumeroCompra = _dal.RegistrarOrdenDesdeCotizacion(oc.Id, numeroCotizacion, oc.FechaLimite);
+            }
+            catch (SqlException ex) when (ex.Number == SpInexistente)
+            {
+                throw new InvalidOperationException(FaltaScript44, ex);
+            }
         }
+
+        private const string FaltaScript44 =
+            "Falta el script 44_pn2_cotizacion_antes_de_oc.sql en la base: ejecutá el instalador en modo Reparar.";
 
         public List<OrdenCompra06AV> ObtenerOrdenesCompra()
         {
@@ -83,7 +91,7 @@ namespace MPP
             return lista;
         }
 
-        public void AgregarCotizacion(PedidoCotizacion06AV cot)
+        public void RegistrarCotizacion(PedidoCotizacion06AV cot)
         {
             if (string.IsNullOrEmpty(cot.Numero)) cot.Numero = _gen.Generar("CO");
 
@@ -95,13 +103,12 @@ namespace MPP
 
             try
             {
-                _dal.AgregarCotizacionConDetalle(cot.Numero, cot.NumeroCompra, cot.Proveedor.Id,
-                                                 cot.Condiciones, xml.ToString(SaveOptions.DisableFormatting));
+                _dal.RegistrarCotizacion(cot.Numero, cot.Proveedor.Cuit, cot.FechaLimite, cot.RepositorSolicitante?.Dni,
+                                         cot.Condiciones, xml.ToString(SaveOptions.DisableFormatting));
             }
             catch (SqlException ex) when (ex.Number == SpInexistente)
             {
-                throw new InvalidOperationException(
-                    "Falta el script 38_cotizacion_precio_por_item.sql en la base: sin él no se pueden grabar precios por ítem.", ex);
+                throw new InvalidOperationException(FaltaScript44, ex);
             }
         }
 
@@ -128,7 +135,7 @@ namespace MPP
             }
             catch (SqlException ex) when (ex.Number == SpInexistente) { lista.Clear(); }
 
-            return lista.Count > 0 ? lista : ObtenerDetalle(idOrdenCompra);
+            return lista.Count > 0 || string.IsNullOrWhiteSpace(idOrdenCompra) ? lista : ObtenerDetalle(idOrdenCompra);
         }
 
         public List<PedidoCotizacion06AV> ObtenerCotizaciones()
@@ -231,17 +238,19 @@ namespace MPP
                 oc.FechaCierre = Convert.ToDateTime(row["FechaCierre"]);
             if (row.Table.Columns.Contains("MotivoCierre") && row["MotivoCierre"] != DBNull.Value)
                 oc.MotivoCierre = row["MotivoCierre"].ToString();
+            if (row.Table.Columns.Contains("CuitProveedor") && row["CuitProveedor"] != DBNull.Value)
+                oc.Proveedor = _proveedores.ObtenerPorCuit(row["CuitProveedor"].ToString());
             return oc;
         }
 
         private PedidoCotizacion06AV MapearCotizacion(DataRow row)
         {
-            string idOc = row["IdOrdenCompra"].ToString();
+            string idOc = row["IdOrdenCompra"] == DBNull.Value ? null : row["IdOrdenCompra"].ToString();
             var cot = new PedidoCotizacion06AV
             {
                 Numero = row["Numero"].ToString(),
                 NumeroCompra = idOc,
-                Proveedor = _proveedores.ObtenerPorId(Convert.ToInt32(row["IdProveedor"])),
+                Proveedor = _proveedores.ObtenerPorCuit(row["CuitProveedor"].ToString()),
                 FechaEmision = Convert.ToDateTime(row["FechaEmision"]),
                 Estado = (EstadoCotizacion06AV)Convert.ToInt32(row["Estado"]),
                 Costo = row["Costo"] == DBNull.Value ? 0m : Convert.ToDecimal(row["Costo"]),
@@ -250,6 +259,10 @@ namespace MPP
             };
             if (row["DniGerenteAprobador"] != DBNull.Value)
                 cot.GerenteAprobador = _usuarios.ObtenerPorDni(row["DniGerenteAprobador"].ToString());
+            if (row.Table.Columns.Contains("FechaLimite") && row["FechaLimite"] != DBNull.Value)
+                cot.FechaLimite = Convert.ToDateTime(row["FechaLimite"]);
+            if (row.Table.Columns.Contains("DniRepositor") && row["DniRepositor"] != DBNull.Value)
+                cot.RepositorSolicitante = _usuarios.ObtenerPorDni(row["DniRepositor"].ToString());
             return cot;
         }
 

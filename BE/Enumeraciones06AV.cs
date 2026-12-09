@@ -60,8 +60,8 @@ namespace BE
     }
 
     /// <summary>
-    /// Pendiente: registrada, esperando cotización.
-    /// Enviada: cotización adjudicada, esperando la mercadería.
+    /// Pendiente: circuito anterior (orden registrada antes de cotizar); ya no se generan.
+    /// Enviada: generada desde un pedido de cotización aprobado, esperando la mercadería.
     /// Finalizada: llegó todo lo pedido.
     /// RecibidaParcial: llegó parte; el resto sigue pendiente en la misma orden.
     /// Anulada: se canceló sin recibir nada (no se adjudicó o el proveedor no cumplió).

@@ -21,10 +21,22 @@
 --  Forma de pago (int):     0 Efectivo, 1 Transferencia, 2 Tarjeta.
 -- ============================================================
 
+-- ── Secuencias de numeracion de negocio (no hay Id autonumerico) ──
+IF NOT EXISTS (SELECT 1 FROM sys.sequences WHERE name = 'Seq_NumeroVenta')
+    CREATE SEQUENCE Seq_NumeroVenta AS INT START WITH 1 INCREMENT BY 1;
+IF NOT EXISTS (SELECT 1 FROM sys.sequences WHERE name = 'Seq_NumeroOrden')
+    CREATE SEQUENCE Seq_NumeroOrden AS INT START WITH 1 INCREMENT BY 1;
+IF NOT EXISTS (SELECT 1 FROM sys.sequences WHERE name = 'Seq_NumeroComputadora')
+    CREATE SEQUENCE Seq_NumeroComputadora AS INT START WITH 1 INCREMENT BY 1;
+IF NOT EXISTS (SELECT 1 FROM sys.sequences WHERE name = 'Seq_NumeroRecibo')
+    CREATE SEQUENCE Seq_NumeroRecibo AS INT START WITH 1 INCREMENT BY 1;
+GO
+
 -- ── Computadora solicitada (estándar o personalizada) ────────
+--  PK natural: Codigo de la computadora ("PC-000001"), asignado por el sistema.
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'Computadoras')
 CREATE TABLE Computadoras (
-    Id                INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    Codigo            NVARCHAR(20)  NOT NULL PRIMARY KEY,
     Nombre            NVARCHAR(150) NULL,
     TipoConfiguracion INT           NOT NULL,   -- 0 Estandar, 1 Personalizada
     PrecioTotal       DECIMAL(12,2) NOT NULL CONSTRAINT DF_Comp_Prec DEFAULT (0)
@@ -33,11 +45,11 @@ GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'ComputadoraComponentes')
 CREATE TABLE ComputadoraComponentes (
-    IdComputadora    INT          NOT NULL,
+    CodigoComputadora NVARCHAR(20) NOT NULL,
     CodigoComponente NVARCHAR(50) NOT NULL,
     Cantidad         INT          NOT NULL CONSTRAINT DF_CompComp_Cant DEFAULT (1),
-    CONSTRAINT PK_CompComp PRIMARY KEY (IdComputadora, CodigoComponente),
-    CONSTRAINT FK_CompComp_Comp FOREIGN KEY (IdComputadora) REFERENCES Computadoras(Id),
+    CONSTRAINT PK_CompComp PRIMARY KEY (CodigoComputadora, CodigoComponente),
+    CONSTRAINT FK_CompComp_Comp FOREIGN KEY (CodigoComputadora) REFERENCES Computadoras(Codigo),
     CONSTRAINT FK_CompComp_Componente FOREIGN KEY (CodigoComponente) REFERENCES Componentes(Codigo)
 );
 GO
@@ -51,25 +63,24 @@ GO
 -- ── VENTA (CU01) ─────────────────────────────────────────────
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'Ventas')
 CREATE TABLE Ventas (
-    NumeroVenta          INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    NumeroVenta          INT           NOT NULL PRIMARY KEY,   -- Seq_NumeroVenta
     DniCliente           NVARCHAR(20)  NOT NULL,
-    IdComputadora        INT           NOT NULL,
+    CodigoComputadora    NVARCHAR(20)  NOT NULL,
     FechaVenta           DATETIME      NOT NULL CONSTRAINT DF_Venta_Fecha DEFAULT (GETDATE()),
     FechaEntregaEstimada DATE          NOT NULL,
     Estado               INT           NOT NULL CONSTRAINT DF_Venta_Estado DEFAULT (0),
     UsuarioRegistro      NVARCHAR(150) NULL,
     CONSTRAINT FK_Venta_Cliente     FOREIGN KEY (DniCliente)    REFERENCES Clientes(Dni),
-    CONSTRAINT FK_Venta_Computadora FOREIGN KEY (IdComputadora) REFERENCES Computadoras(Id)
+    CONSTRAINT FK_Venta_Computadora FOREIGN KEY (CodigoComputadora) REFERENCES Computadoras(Codigo)
 );
 GO
 
 -- ── Pagos de la venta: seña (CU03) y saldo final (CU07) ──────
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'Pagos')
 CREATE TABLE Pagos (
-    Id           INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    NumeroRecibo NVARCHAR(30)  NOT NULL PRIMARY KEY,   -- "REC-00000001" / "FAC-00000002"
     NumeroVenta  INT           NOT NULL,
     Tipo         INT           NOT NULL,   -- 0 Sena, 1 SaldoFinal
-    NumeroRecibo NVARCHAR(30)  NULL,
     Monto        DECIMAL(12,2) NOT NULL,
     FormaPago    INT           NOT NULL CONSTRAINT DF_Pago_Forma DEFAULT (0),
     Referencia   NVARCHAR(100) NULL,
@@ -88,13 +99,13 @@ GO
 -- ── ORDEN DE PRODUCCIÓN (CU04 → CU07) ────────────────────────
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'OrdenesProduccion')
 CREATE TABLE OrdenesProduccion (
-    NumeroOrden          INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    NumeroOrden          INT           NOT NULL PRIMARY KEY,   -- Seq_NumeroOrden
     NumeroVenta          INT           NOT NULL,
     FechaRegistro        DATETIME      NOT NULL CONSTRAINT DF_OP_FReg DEFAULT (GETDATE()),
     FechaEntregaEstimada DATE          NOT NULL,
     Estado               INT           NOT NULL CONSTRAINT DF_OP_Estado DEFAULT (0),
     -- Planificación (CU05)
-    IdLinea              INT           NULL,
+    NombreLinea          NVARCHAR(100) NULL,
     FechaInicioPrevista  DATE          NULL,
     ResponsableTecnico   NVARCHAR(150) NULL,
     -- Cierre de producción (CU06)
@@ -108,7 +119,7 @@ CREATE TABLE OrdenesProduccion (
     CcFecha              DATETIME      NULL,
     CcResponsable        NVARCHAR(150) NULL,
     CONSTRAINT FK_OP_Venta FOREIGN KEY (NumeroVenta) REFERENCES Ventas(NumeroVenta),
-    CONSTRAINT FK_OP_Linea FOREIGN KEY (IdLinea)     REFERENCES LineasEnsamblaje(Id),
+    CONSTRAINT FK_OP_Linea FOREIGN KEY (NombreLinea) REFERENCES LineasEnsamblaje(Nombre),
     CONSTRAINT UQ_OP_Venta UNIQUE (NumeroVenta)      -- una orden por venta
 );
 GO
@@ -123,30 +134,32 @@ CREATE OR ALTER PROCEDURE sp_Computadoras_Agregar
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO Computadoras (Nombre, TipoConfiguracion, PrecioTotal)
-    VALUES (@Nombre, @TipoConfiguracion, @PrecioTotal);
-    SELECT CAST(SCOPE_IDENTITY() AS INT) AS NuevoId;
+    DECLARE @Nro INT = NEXT VALUE FOR Seq_NumeroComputadora;
+    DECLARE @Codigo NVARCHAR(20) = N'PC-' + RIGHT(N'000000' + CAST(@Nro AS NVARCHAR(10)), 6);
+    INSERT INTO Computadoras (Codigo, Nombre, TipoConfiguracion, PrecioTotal)
+    VALUES (@Codigo, @Nombre, @TipoConfiguracion, @PrecioTotal);
+    SELECT @Codigo AS NuevoCodigo;
 END
 GO
 
 CREATE OR ALTER PROCEDURE sp_Computadoras_AgregarComponente
-    @IdComputadora INT, @CodigoComponente NVARCHAR(50), @Cantidad INT = 1
+    @CodigoComputadora NVARCHAR(20), @CodigoComponente NVARCHAR(50), @Cantidad INT = 1
 AS
 BEGIN
     SET NOCOUNT ON;
     IF EXISTS (SELECT 1 FROM ComputadoraComponentes
-               WHERE IdComputadora = @IdComputadora AND CodigoComponente = @CodigoComponente)
+               WHERE CodigoComputadora = @CodigoComputadora AND CodigoComponente = @CodigoComponente)
         UPDATE ComputadoraComponentes
         SET    Cantidad = Cantidad + @Cantidad
-        WHERE  IdComputadora = @IdComputadora AND CodigoComponente = @CodigoComponente;
+        WHERE  CodigoComputadora = @CodigoComputadora AND CodigoComponente = @CodigoComponente;
     ELSE
-        INSERT INTO ComputadoraComponentes (IdComputadora, CodigoComponente, Cantidad)
-        VALUES (@IdComputadora, @CodigoComponente, @Cantidad);
+        INSERT INTO ComputadoraComponentes (CodigoComputadora, CodigoComponente, Cantidad)
+        VALUES (@CodigoComputadora, @CodigoComponente, @Cantidad);
 END
 GO
 
 CREATE OR ALTER PROCEDURE sp_Computadoras_ObtenerComponentes
-    @IdComputadora INT
+    @CodigoComputadora NVARCHAR(20)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -154,17 +167,17 @@ BEGIN
            c.Stock, c.StockReservado, cc.Cantidad
     FROM   Componentes c
     INNER JOIN ComputadoraComponentes cc ON cc.CodigoComponente = c.Codigo
-    WHERE  cc.IdComputadora = @IdComputadora
+    WHERE  cc.CodigoComputadora = @CodigoComputadora
     ORDER BY c.Tipo, c.Descripcion;
 END
 GO
 
-CREATE OR ALTER PROCEDURE sp_Computadoras_ObtenerPorId
-    @Id INT
+CREATE OR ALTER PROCEDURE sp_Computadoras_ObtenerPorCodigo
+    @Codigo NVARCHAR(20)
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT Id, Nombre, TipoConfiguracion, PrecioTotal FROM Computadoras WHERE Id = @Id;
+    SELECT Codigo, Nombre, TipoConfiguracion, PrecioTotal FROM Computadoras WHERE Codigo = @Codigo;
 END
 GO
 
@@ -172,14 +185,15 @@ GO
 --  SPs · Venta (CU01)
 -- ============================================================
 CREATE OR ALTER PROCEDURE sp_Ventas_Agregar
-    @DniCliente NVARCHAR(20), @IdComputadora INT,
+    @DniCliente NVARCHAR(20), @CodigoComputadora NVARCHAR(20),
     @FechaEntregaEstimada DATE, @UsuarioRegistro NVARCHAR(150) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO Ventas (DniCliente, IdComputadora, FechaEntregaEstimada, Estado, UsuarioRegistro)
-    VALUES (@DniCliente, @IdComputadora, @FechaEntregaEstimada, 0, @UsuarioRegistro);
-    SELECT CAST(SCOPE_IDENTITY() AS INT) AS NuevoNumero;
+    DECLARE @NumeroVenta INT = NEXT VALUE FOR Seq_NumeroVenta;
+    INSERT INTO Ventas (NumeroVenta, DniCliente, CodigoComputadora, FechaEntregaEstimada, Estado, UsuarioRegistro)
+    VALUES (@NumeroVenta, @DniCliente, @CodigoComputadora, @FechaEntregaEstimada, 0, @UsuarioRegistro);
+    SELECT @NumeroVenta AS NuevoNumero;
 END
 GO
 
@@ -187,7 +201,7 @@ CREATE OR ALTER PROCEDURE sp_Ventas_ObtenerTodas
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT v.NumeroVenta, v.DniCliente, v.IdComputadora, v.FechaVenta,
+    SELECT v.NumeroVenta, v.DniCliente, v.CodigoComputadora, v.FechaVenta,
            v.FechaEntregaEstimada, v.Estado, v.UsuarioRegistro,
            op.NumeroOrden AS NumeroOrdenProduccion
     FROM   Ventas v
@@ -201,7 +215,7 @@ CREATE OR ALTER PROCEDURE sp_Ventas_ObtenerPorNumero
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT v.NumeroVenta, v.DniCliente, v.IdComputadora, v.FechaVenta,
+    SELECT v.NumeroVenta, v.DniCliente, v.CodigoComputadora, v.FechaVenta,
            v.FechaEntregaEstimada, v.Estado, v.UsuarioRegistro,
            op.NumeroOrden AS NumeroOrdenProduccion
     FROM   Ventas v
@@ -215,7 +229,7 @@ CREATE OR ALTER PROCEDURE sp_Ventas_ObtenerParaProduccion
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT v.NumeroVenta, v.DniCliente, v.IdComputadora, v.FechaVenta,
+    SELECT v.NumeroVenta, v.DniCliente, v.CodigoComputadora, v.FechaVenta,
            v.FechaEntregaEstimada, v.Estado, v.UsuarioRegistro,
            CAST(NULL AS INT) AS NumeroOrdenProduccion
     FROM   Ventas v
@@ -246,18 +260,16 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    INSERT INTO Pagos (NumeroVenta, Tipo, Monto, FormaPago, Referencia, Usuario)
-    VALUES (@NumeroVenta, @Tipo, @Monto, @FormaPago, @Referencia, @Usuario);
-
-    DECLARE @Id INT = CAST(SCOPE_IDENTITY() AS INT);
+    DECLARE @Correlativo INT = NEXT VALUE FOR Seq_NumeroRecibo;
     DECLARE @Nro NVARCHAR(30) =
         CASE WHEN @Tipo = 0 THEN N'REC-' ELSE N'FAC-' END +
-        RIGHT(N'00000000' + CAST(@Id AS NVARCHAR(10)), 8);
+        RIGHT(N'00000000' + CAST(@Correlativo AS NVARCHAR(10)), 8);
 
-    UPDATE Pagos SET NumeroRecibo = @Nro WHERE Id = @Id;
+    INSERT INTO Pagos (NumeroRecibo, NumeroVenta, Tipo, Monto, FormaPago, Referencia, Usuario)
+    VALUES (@Nro, @NumeroVenta, @Tipo, @Monto, @FormaPago, @Referencia, @Usuario);
 
-    SELECT Id, NumeroVenta, Tipo, NumeroRecibo, Monto, FormaPago, Referencia, Fecha, Usuario
-    FROM   Pagos WHERE Id = @Id;
+    SELECT NumeroVenta, Tipo, NumeroRecibo, Monto, FormaPago, Referencia, Fecha, Usuario
+    FROM   Pagos WHERE NumeroRecibo = @Nro;
 END
 GO
 
@@ -266,8 +278,8 @@ CREATE OR ALTER PROCEDURE sp_Pagos_ObtenerPorVenta
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT Id, NumeroVenta, Tipo, NumeroRecibo, Monto, FormaPago, Referencia, Fecha, Usuario
-    FROM   Pagos WHERE NumeroVenta = @NumeroVenta ORDER BY Id;
+    SELECT NumeroVenta, Tipo, NumeroRecibo, Monto, FormaPago, Referencia, Fecha, Usuario
+    FROM   Pagos WHERE NumeroVenta = @NumeroVenta ORDER BY Fecha, NumeroRecibo;
 END
 GO
 
@@ -275,8 +287,8 @@ CREATE OR ALTER PROCEDURE sp_Pagos_ObtenerTodos
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT Id, NumeroVenta, Tipo, NumeroRecibo, Monto, FormaPago, Referencia, Fecha, Usuario
-    FROM   Pagos ORDER BY Id;
+    SELECT NumeroVenta, Tipo, NumeroRecibo, Monto, FormaPago, Referencia, Fecha, Usuario
+    FROM   Pagos ORDER BY Fecha, NumeroRecibo;
 END
 GO
 
@@ -288,9 +300,10 @@ CREATE OR ALTER PROCEDURE sp_OP_Agregar
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO OrdenesProduccion (NumeroVenta, FechaEntregaEstimada, Estado)
-    VALUES (@NumeroVenta, @FechaEntregaEstimada, 0);
-    SELECT CAST(SCOPE_IDENTITY() AS INT) AS NuevoNumero;
+    DECLARE @NumeroOrden INT = NEXT VALUE FOR Seq_NumeroOrden;
+    INSERT INTO OrdenesProduccion (NumeroOrden, NumeroVenta, FechaEntregaEstimada, Estado)
+    VALUES (@NumeroOrden, @NumeroVenta, @FechaEntregaEstimada, 0);
+    SELECT @NumeroOrden AS NuevoNumero;
 END
 GO
 
@@ -299,7 +312,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SELECT NumeroOrden, NumeroVenta, FechaRegistro, FechaEntregaEstimada, Estado,
-           IdLinea, FechaInicioPrevista, ResponsableTecnico,
+           NombreLinea, FechaInicioPrevista, ResponsableTecnico,
            NumeroSerie, FechaCierre,
            CcEncendido, CcConexiones, CcSistemaOperativo, CcDrivers,
            CcObservaciones, CcFecha, CcResponsable
@@ -313,7 +326,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SELECT NumeroOrden, NumeroVenta, FechaRegistro, FechaEntregaEstimada, Estado,
-           IdLinea, FechaInicioPrevista, ResponsableTecnico,
+           NombreLinea, FechaInicioPrevista, ResponsableTecnico,
            NumeroSerie, FechaCierre,
            CcEncendido, CcConexiones, CcSistemaOperativo, CcDrivers,
            CcObservaciones, CcFecha, CcResponsable
@@ -330,7 +343,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SELECT NumeroOrden, NumeroVenta, FechaRegistro, FechaEntregaEstimada, Estado,
-           IdLinea, FechaInicioPrevista, ResponsableTecnico,
+           NombreLinea, FechaInicioPrevista, ResponsableTecnico,
            NumeroSerie, FechaCierre,
            CcEncendido, CcConexiones, CcSistemaOperativo, CcDrivers,
            CcObservaciones, CcFecha, CcResponsable
@@ -344,7 +357,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SELECT NumeroOrden, NumeroVenta, FechaRegistro, FechaEntregaEstimada, Estado,
-           IdLinea, FechaInicioPrevista, ResponsableTecnico,
+           NombreLinea, FechaInicioPrevista, ResponsableTecnico,
            NumeroSerie, FechaCierre,
            CcEncendido, CcConexiones, CcSistemaOperativo, CcDrivers,
            CcObservaciones, CcFecha, CcResponsable
@@ -354,12 +367,12 @@ GO
 
 -- CU05: asigna línea, fecha de inicio y responsable → estado Planificada.
 CREATE OR ALTER PROCEDURE sp_OP_Planificar
-    @NumeroOrden INT, @IdLinea INT, @FechaInicioPrevista DATE, @ResponsableTecnico NVARCHAR(150)
+    @NumeroOrden INT, @NombreLinea NVARCHAR(100), @FechaInicioPrevista DATE, @ResponsableTecnico NVARCHAR(150)
 AS
 BEGIN
     SET NOCOUNT ON;
     UPDATE OrdenesProduccion
-    SET IdLinea = @IdLinea, FechaInicioPrevista = @FechaInicioPrevista,
+    SET NombreLinea = @NombreLinea, FechaInicioPrevista = @FechaInicioPrevista,
         ResponsableTecnico = @ResponsableTecnico, Estado = 1   -- Planificada
     WHERE NumeroOrden = @NumeroOrden;
 END
@@ -372,7 +385,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     UPDATE OrdenesProduccion
-    SET IdLinea = NULL, FechaInicioPrevista = NULL, ResponsableTecnico = NULL, Estado = 0
+    SET NombreLinea = NULL, FechaInicioPrevista = NULL, ResponsableTecnico = NULL, Estado = 0
     WHERE NumeroOrden = @NumeroOrden;
 END
 GO

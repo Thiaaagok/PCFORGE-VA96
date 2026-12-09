@@ -12,38 +12,37 @@ namespace DAL
             return EjecutarSP("sp_Lineas_ObtenerTodas", null);
         }
 
-        public DataTable ObtenerPorId(int id)
+        public DataTable ObtenerPorNombre(string nombre)
         {
-            return EjecutarSP("sp_Lineas_ObtenerPorId", new Dictionary<string, object>
+            return EjecutarSP("sp_Lineas_ObtenerPorNombre", new Dictionary<string, object>
             {
-                { "@Id", id }
+                { "@Nombre", nombre }
             });
         }
 
-        public int Agregar(string nombre, string descripcion, bool disponible)
+        public void Agregar(string nombre, string descripcion, bool disponible)
         {
-            object id = EjecutarSPEscalar("sp_Lineas_Agregar", new Dictionary<string, object>
+            EjecutarSPNonQuery("sp_Lineas_Agregar", new Dictionary<string, object>
             {
                 { "@Nombre", nombre }, { "@Descripcion", (object)descripcion ?? "" },
                 { "@Disponible", disponible }
             });
-            return id == null || id == DBNull.Value ? 0 : Convert.ToInt32(id);
         }
 
-        public void Modificar(int id, string nombre, string descripcion, bool disponible)
+        public void Modificar(string nombre, string descripcion, bool disponible)
         {
             EjecutarSPNonQuery("sp_Lineas_Modificar", new Dictionary<string, object>
             {
-                { "@Id", id }, { "@Nombre", nombre },
+                { "@Nombre", nombre },
                 { "@Descripcion", (object)descripcion ?? "" }, { "@Disponible", disponible }
             });
         }
 
-        public void Eliminar(int id)
+        public void Eliminar(string nombre)
         {
             EjecutarSPNonQuery("sp_Lineas_Eliminar", new Dictionary<string, object>
             {
-                { "@Id", id }
+                { "@Nombre", nombre }
             });
         }
 

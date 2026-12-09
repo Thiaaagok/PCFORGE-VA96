@@ -12,14 +12,6 @@ namespace DAL
             return EjecutarSP("sp_Proveedores_ObtenerTodos", null);
         }
 
-        public DataTable ObtenerPorId(int id)
-        {
-            return EjecutarSP("sp_Proveedores_ObtenerPorId", new Dictionary<string, object>
-            {
-                { "@Id", id }
-            });
-        }
-
         public DataTable ObtenerPorCuit(string cuit)
         {
             return EjecutarSP("sp_Proveedores_ObtenerPorCuit", new Dictionary<string, object>
@@ -28,32 +20,31 @@ namespace DAL
             });
         }
 
-        public int Agregar(string nombre, string cuit, string email, string telefono, string direccion, bool activo)
+        public void Agregar(string nombre, string cuit, string email, string telefono, string direccion, bool activo)
         {
-            object id = EjecutarSPEscalar("sp_Proveedores_Agregar", new Dictionary<string, object>
+            EjecutarSPNonQuery("sp_Proveedores_Agregar", new Dictionary<string, object>
             {
                 { "@Nombre", nombre }, { "@Cuit", cuit },
                 { "@Email", (object)email ?? "" }, { "@Telefono", (object)telefono ?? "" },
                 { "@Direccion", (object)direccion ?? "" }, { "@Activo", activo }
             });
-            return id == null || id == DBNull.Value ? 0 : Convert.ToInt32(id);
         }
 
-        public void Modificar(int id, string nombre, string cuit, string email, string telefono, string direccion, bool activo)
+        public void Modificar(string nombre, string cuit, string email, string telefono, string direccion, bool activo)
         {
             EjecutarSPNonQuery("sp_Proveedores_Modificar", new Dictionary<string, object>
             {
-                { "@Id", id }, { "@Nombre", nombre }, { "@Cuit", cuit },
+                { "@Nombre", nombre }, { "@Cuit", cuit },
                 { "@Email", (object)email ?? "" }, { "@Telefono", (object)telefono ?? "" },
                 { "@Direccion", (object)direccion ?? "" }, { "@Activo", activo }
             });
         }
 
-        public bool Eliminar(int id)
+        public bool Eliminar(string cuit)
         {
             object r = EjecutarSPEscalar("sp_Proveedores_Eliminar", new Dictionary<string, object>
             {
-                { "@Id", id }
+                { "@Cuit", cuit }
             });
             return !(r is string s && s == "B");
         }

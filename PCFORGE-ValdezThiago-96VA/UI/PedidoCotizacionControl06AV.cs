@@ -59,7 +59,7 @@ namespace PCFORGE_ValdezThiago_96VA.UI
         private readonly Button _btnVolver, _btnAtras, _btnSiguiente, _btnRegistrar;
 
         private readonly List<Proveedor06AV> _proveedores = new List<Proveedor06AV>();
-        private readonly HashSet<int> _yaOfertaron = new HashSet<int>();
+        private readonly HashSet<string> _yaOfertaron = new HashSet<string>();
         private OrdenCompra06AV _orden;
         private Proveedor06AV _elegido;
         private int _paso;
@@ -205,12 +205,13 @@ namespace PCFORGE_ValdezThiago_96VA.UI
         public event EventHandler NuevoProveedor;
 
         /// <summary>
-        /// Prepara la pantalla para una orden concreta y vuelve al paso 1.
-        /// <paramref name="conOfertaAbierta"/> son los proveedores que ya tienen una oferta
-        /// sin resolver en esta orden: se muestran, pero no se pueden volver a elegir.
+        /// <paramref name="orden"/> trae los componentes, cantidades, fecha límite y repositor del
+        /// pedido que se está armando (NumeroCompra 0 si todavía no hay orden).
+        /// <paramref name="conOfertaAbierta"/>: proveedores con un pedido abierto de esos
+        /// componentes; RFN2 no deja volver a elegirlos.
         /// </summary>
         public void Cargar(OrdenCompra06AV orden, IEnumerable<Proveedor06AV> proveedores,
-                           IEnumerable<int> conOfertaAbierta)
+                           IEnumerable<string> conOfertaAbierta)
         {
             _orden = orden;
 
@@ -220,7 +221,7 @@ namespace PCFORGE_ValdezThiago_96VA.UI
                                                  .OrderBy(p => p.Nombre, StringComparer.CurrentCultureIgnoreCase));
             _yaOfertaron.Clear();
             if (conOfertaAbierta != null)
-                foreach (int id in conOfertaAbierta) _yaOfertaron.Add(id);
+                foreach (string id in conOfertaAbierta) _yaOfertaron.Add(id);
 
             _elegido = null;
             _txtBuscar.Clear();
@@ -231,16 +232,16 @@ namespace PCFORGE_ValdezThiago_96VA.UI
             IrA(0);
         }
 
-        public void RecargarProveedores(IEnumerable<Proveedor06AV> proveedores, int? seleccionar = null)
+        public void RecargarProveedores(IEnumerable<Proveedor06AV> proveedores, string seleccionar = null)
         {
             _proveedores.Clear();
             if (proveedores != null)
                 _proveedores.AddRange(proveedores.Where(p => p != null)
                                                  .OrderBy(p => p.Nombre, StringComparer.CurrentCultureIgnoreCase));
-            if (seleccionar.HasValue)
+            if (!string.IsNullOrEmpty(seleccionar))
             {
                 _txtBuscar.Clear();
-                _elegido = _proveedores.FirstOrDefault(p => p.Id == seleccionar.Value);
+                _elegido = _proveedores.FirstOrDefault(p => p.Cuit == seleccionar);
             }
             RefrescarProveedores();
         }
@@ -307,7 +308,7 @@ namespace PCFORGE_ValdezThiago_96VA.UI
 
             foreach (Proveedor06AV p in visibles)
             {
-                bool bloqueado = _yaOfertaron.Contains(p.Id);
+                bool bloqueado = _yaOfertaron.Contains(p.Cuit);
                 var tarjeta = new TarjetaOpcion06AV
                 {
                     Valor = p,
@@ -317,7 +318,7 @@ namespace PCFORGE_ValdezThiago_96VA.UI
                     Icono = IconoPcf06AV.Carrito,
                     Habilitada = !bloqueado,
                     Width = 300,
-                    Seleccionada = _elegido != null && _elegido.Id == p.Id
+                    Seleccionada = _elegido != null && _elegido.Cuit == p.Cuit
                 };
                 Proveedor06AV local = p;
                 tarjeta.Elegida += (s, e) => Elegir(local);
@@ -353,7 +354,7 @@ namespace PCFORGE_ValdezThiago_96VA.UI
         {
             _elegido = p;
             foreach (Control c in _flpProveedores.Controls)
-                if (c is TarjetaOpcion06AV t) t.Seleccionada = t.Valor is Proveedor06AV v && v.Id == p.Id;
+                if (c is TarjetaOpcion06AV t) t.Seleccionada = t.Valor is Proveedor06AV v && v.Cuit == p.Cuit;
             ActualizarTicket();
         }
 
@@ -453,7 +454,8 @@ namespace PCFORGE_ValdezThiago_96VA.UI
             var datos = new List<DatoFicha06AV>();
             if (_orden != null)
             {
-                datos.Add(new DatoFicha06AV(t.Obtener("pcf_cotp_orden"), "#" + _orden.NumeroCompra));
+                if (_orden.NumeroCompra > 0)
+                    datos.Add(new DatoFicha06AV(t.Obtener("pcf_cotp_orden"), "#" + _orden.NumeroCompra));
                 datos.Add(new DatoFicha06AV(t.Obtener("pcf_cotp_limite"), _orden.FechaLimite.ToShortDateString()));
                 datos.Add(new DatoFicha06AV(t.Obtener("pcf_cotp_items"), (_orden.ComponentesFaltantes?.Count ?? 0).ToString()));
                 datos.Add(new DatoFicha06AV(t.Obtener("pcf_cotp_unidades"), UnidadesPedidas.ToString()));
@@ -571,7 +573,7 @@ namespace PCFORGE_ValdezThiago_96VA.UI
             var t = GestorIdioma06AV.Instancia;
 
             _lblTitulo.Text = t.Obtener("pcf_cotp_titulo") +
-                              (_orden != null ? " — " + t.Obtener("pcf_orden_num") + " #" + _orden.NumeroCompra : "");
+                              (_orden != null && _orden.NumeroCompra > 0 ? " — " + t.Obtener("pcf_orden_num") + " #" + _orden.NumeroCompra : "");
             _pasos.DefinirPasos(new[] { t.Obtener("pcf_cotp_paso1"), t.Obtener("pcf_cotp_paso2"), t.Obtener("pcf_cotp_paso3") });
             _lblAyuda.Text = t.Obtener(_paso == 0 ? "pcf_cotp_hint1" : _paso == 1 ? "pcf_cotp_hint2" : "pcf_cotp_hint3");
 

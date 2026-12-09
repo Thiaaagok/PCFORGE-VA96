@@ -45,7 +45,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         protected override void PrepararNuevo()
         {
             _sel = null;
-            txtNombre.Clear(); txtDesc.Clear();
+            txtNombre.Clear(); txtDesc.Clear(); txtNombre.ReadOnly = false;
             chkDisponible.Checked = true;
         }
 
@@ -54,6 +54,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             if (!(Grilla.CurrentRow?.DataBoundItem is LineaEnsamblaje06AV l)) return false;
             _sel = l;
             txtNombre.Text = l.Nombre;
+            txtNombre.ReadOnly = true; // clave natural: no se modifica
             txtDesc.Text = l.Descripcion;
             chkDisponible.Checked = l.Disponible;
             return true;
@@ -63,7 +64,6 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         {
             var l = new LineaEnsamblaje06AV
             {
-                Id = editando && _sel != null ? _sel.Id : 0,
                 Nombre = txtNombre.Text.Trim(),
                 Descripcion = txtDesc.Text.Trim(),
                 Disponible = chkDisponible.Checked
@@ -81,7 +81,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             }
             if (!Confirmar($"¿Eliminar la línea {l.Nombre}?",
                            GestorIdioma06AV.Instancia.Obtener("eliminar"))) return;
-            try { _bll.Eliminar(l.Id); RecargarGrilla(); }
+            try { _bll.Eliminar(l.Nombre); RecargarGrilla(); }
             catch (Exception ex) { MostrarError(ex.Message); }
         }
 

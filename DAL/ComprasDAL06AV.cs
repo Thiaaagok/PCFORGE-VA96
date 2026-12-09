@@ -7,25 +7,29 @@ namespace DAL
 {
     public class ComprasDAL06AV
     {
-        public int AgregarOrdenCompra(string id, DateTime fechaLimite, string dniRepositor)
+        public int RegistrarOrdenDesdeCotizacion(string id, string numeroCotizacion, DateTime fechaLimite)
         {
             var salida = new SqlParameter("@NumeroCompra", SqlDbType.Int) { Direction = ParameterDirection.Output };
-            EjecutarSPConSalida("sp_OrdenesCompra_Agregar", new Dictionary<string, object>
+            EjecutarSPConSalida("sp_OrdenesCompra_RegistrarDesdeCotizacion", new Dictionary<string, object>
             {
                 { "@Id", id },
-                { "@FechaLimite", fechaLimite },
-                { "@DniRepositor", (object)dniRepositor ?? DBNull.Value }
+                { "@NumeroCotizacion", numeroCotizacion },
+                { "@FechaLimite", fechaLimite.Date }
             }, salida);
             return salida.Value == null || salida.Value == DBNull.Value ? 0 : Convert.ToInt32(salida.Value);
         }
 
-        public void AgregarDetalle(string idOrdenCompra, string codigoComponente, int cantidad)
+        public void RegistrarCotizacion(string numero, string cuitProveedor, DateTime fechaLimite, string dniRepositor,
+                                        string condiciones, string detalleXml)
         {
-            EjecutarSPNonQuery("sp_OrdenCompra_AgregarDetalle", new Dictionary<string, object>
+            EjecutarSPNonQuery("sp_Cotizacion_Registrar", new Dictionary<string, object>
             {
-                { "@IdOrdenCompra", idOrdenCompra },
-                { "@CodigoComponente", codigoComponente },
-                { "@Cantidad", cantidad }
+                { "@Numero", numero },
+                { "@CuitProveedor", cuitProveedor },
+                { "@FechaLimite", fechaLimite.Date },
+                { "@DniRepositor", string.IsNullOrWhiteSpace(dniRepositor) ? (object)DBNull.Value : dniRepositor },
+                { "@Condiciones", (object)condiciones ?? "" },
+                { "@Detalle", detalleXml }
             });
         }
 
@@ -49,32 +53,6 @@ namespace DAL
                 { "@Id", id }, { "@Estado", estado }, { "@FechaCierre", fechaCierre },
                 { "@Motivo", string.IsNullOrWhiteSpace(motivo) ? (object)DBNull.Value : motivo.Trim() }
             });
-
-        public void AgregarCotizacion(string numero, string idOrdenCompra, int idProveedor,
-                                      decimal costo, string condiciones)
-        {
-            EjecutarSPNonQuery("sp_Cotizacion_Agregar", new Dictionary<string, object>
-            {
-                { "@Numero", numero },
-                { "@IdOrdenCompra", idOrdenCompra },
-                { "@IdProveedor", idProveedor },
-                { "@Costo", costo },
-                { "@Condiciones", (object)condiciones ?? "" }
-            });
-        }
-
-        public void AgregarCotizacionConDetalle(string numero, string idOrdenCompra, int idProveedor,
-                                               string condiciones, string detalleXml)
-        {
-            EjecutarSPNonQuery("sp_Cotizacion_AgregarConDetalle", new Dictionary<string, object>
-            {
-                { "@Numero", numero },
-                { "@IdOrdenCompra", idOrdenCompra },
-                { "@IdProveedor", idProveedor },
-                { "@Condiciones", (object)condiciones ?? "" },
-                { "@Detalle", detalleXml }
-            });
-        }
 
         public DataTable ObtenerDetalleCotizacion(string numero) =>
             EjecutarSP("sp_Cotizacion_ObtenerDetalle", new Dictionary<string, object> { { "@Numero", numero } });

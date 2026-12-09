@@ -86,11 +86,13 @@ namespace DAL
             });
         }
 
-        public void ActivarHistorico(int idHistorico)
+        public void ActivarHistorico(string codigoComponente, DateTime fecha, TimeSpan hora)
         {
             EjecutarSPNonQuery("sp_ComponentesC_Activar", new Dictionary<string, object>
             {
-                { "@IdHistorico", idHistorico }
+                { "@CodigoComponente", codigoComponente },
+                { "@Fecha", fecha.Date },
+                { "@Hora", hora }
             });
         }
 

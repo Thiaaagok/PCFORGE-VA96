@@ -33,7 +33,7 @@ GO
 CREATE OR ALTER PROCEDURE sp_Cotizacion_AgregarConDetalle
     @Numero        NVARCHAR(30),
     @IdOrdenCompra NVARCHAR(30),
-    @IdProveedor   INT,
+    @CuitProveedor   NVARCHAR(20),
     @Condiciones   NVARCHAR(500),
     @Detalle       XML
 AS
@@ -53,8 +53,8 @@ BEGIN
 
     BEGIN TRANSACTION;
 
-    INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones)
-    SELECT @Numero, @IdOrdenCompra, @IdProveedor, 0 /*PorAprobar*/,
+    INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones)
+    SELECT @Numero, @IdOrdenCompra, @CuitProveedor, 0 /*PorAprobar*/,
            SUM(ROUND(Cantidad * Precio, 2)), @Condiciones
     FROM   @Lineas;
 

@@ -92,9 +92,9 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM ModelosEstandar m WHERE m.Nombre = v.Nombre);
 PRINT '   Modelos estándar cargados.';
 
--- Componentes de cada modelo (resuelve el Id del modelo por Nombre).
-INSERT INTO ModeloEstandarComponentes (IdModelo, CodigoComponente)
-SELECT m.Id, v.Codigo
+-- Componentes de cada modelo (el nombre del modelo es su clave natural).
+INSERT INTO ModeloEstandarComponentes (NombreModelo, CodigoComponente)
+SELECT m.Nombre, v.Codigo
 FROM (VALUES
     -- PC Oficina
     (N'PC Oficina', N'CPU-001'), (N'PC Oficina', N'RAM-001'), (N'PC Oficina', N'SSD-001'),
@@ -110,7 +110,7 @@ FROM (VALUES
 JOIN ModelosEstandar m ON m.Nombre = v.Modelo
 WHERE EXISTS (SELECT 1 FROM Componentes c WHERE c.Codigo = v.Codigo)
   AND NOT EXISTS (SELECT 1 FROM ModeloEstandarComponentes mc
-                  WHERE mc.IdModelo = m.Id AND mc.CodigoComponente = v.Codigo);
+                  WHERE mc.NombreModelo = m.Nombre AND mc.CodigoComponente = v.Codigo);
 PRINT '   Componentes de modelos estándar asociados.';
 
 -- ── 7) SIN VENTAS NI COMPRAS ────────────────────────────────

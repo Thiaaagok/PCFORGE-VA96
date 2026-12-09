@@ -53,6 +53,9 @@ namespace BLL
                 ordenes.Where(o => o.EnCurso).SelectMany(o => o.ComponentesFaltantes)
                        .Where(d => d.Componente != null).Select(d => d.Componente.Codigo),
                 StringComparer.OrdinalIgnoreCase);
+            foreach (PedidoCotizacion06AV p in Leer(() => _compras.ObtenerCotizaciones()).Where(p => p.Abierto))
+                foreach (DetalleComponente06AV d in p.ComponentesPedidos.Where(d => d.Componente != null))
+                    enCurso.Add(d.Componente.Codigo);
 
             // Una vez por semana por componente mientras siga bajo y sin pedir.
             var cal = CultureInfo.InvariantCulture.Calendar;

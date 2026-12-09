@@ -28,11 +28,11 @@ namespace DAL
         public DataTable ObtenerOrdenPorVenta(int numeroVenta) =>
             EjecutarSP("sp_OP_ObtenerPorVenta", new Dictionary<string, object> { { "@NumeroVenta", numeroVenta } });
 
-        public void PlanificarOrden(int numero, int idLinea, DateTime fechaInicio, string responsable)
+        public void PlanificarOrden(int numero, string nombreLinea, DateTime fechaInicio, string responsable)
         {
             EjecutarSPNonQuery("sp_OP_Planificar", new Dictionary<string, object>
             {
-                { "@NumeroOrden", numero }, { "@IdLinea", idLinea },
+                { "@NumeroOrden", numero }, { "@NombreLinea", nombreLinea },
                 { "@FechaInicioPrevista", fechaInicio }, { "@ResponsableTecnico", (object)responsable ?? "" }
             });
         }

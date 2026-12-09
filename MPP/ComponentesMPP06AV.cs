@@ -122,7 +122,7 @@ namespace MPP
             return lista;
         }
 
-        public void ActivarHistorico(int idHistorico) => _dal.ActivarHistorico(idHistorico);
+        public void ActivarHistorico(ComponenteHistorico06AV v) => _dal.ActivarHistorico(v.CodigoComponente, v.Fecha.Date, v.Hora);
 
         public void DescontarStock(string codigo, int cantidad)
         {
@@ -161,7 +161,6 @@ namespace MPP
         {
             return new ComponenteHistorico06AV
             {
-                IdHistorico      = Convert.ToInt32(row["IdHistorico"]),
                 CodigoComponente = row["CodigoComponente"].ToString(),
                 Fecha            = Convert.ToDateTime(row["Fecha"]),
                 Hora             = (TimeSpan)row["Hora"],

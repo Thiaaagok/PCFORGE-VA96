@@ -123,6 +123,7 @@ namespace Instalador
                     case "--backup":
                     case "--carpeta":
                     case "--solo-base":
+                    case "--exportar-script":
                     case "--consola":
                         return true;
                 }
@@ -141,6 +142,11 @@ namespace Instalador
                 if (conexion.ShowDialog() != DialogResult.OK)
                     return 2;
                 opciones = conexion.Opciones;
+                if (TieneFlag(args, "--desde-setup"))
+                {
+                    opciones.InstalarSistema = false;
+                    opciones.CarpetaInstalacion = CarpetaPropia();
+                }
                 baseExiste = conexion.BaseExiste;
                 tablas = conexion.TablasExistentes;
                 usuarios = conexion.UsuariosExistentes;
@@ -181,6 +187,16 @@ namespace Instalador
                 if (TieneFlag(args, "--help") || TieneFlag(args, "-h"))
                 {
                     MostrarAyuda();
+                    return 0;
+                }
+
+                string destino = ValorArg(args, "--exportar-script");
+                if (destino != null)
+                {
+                    string sql = InstaladorMPP06AV.ArmarScriptUnico(
+                        ValorArg(args, "--scripts"), ValorArg(args, "--bd") ?? "IngSoftValdezAlegre");
+                    File.WriteAllText(destino, sql, new System.Text.UTF8Encoding(true));
+                    Console.WriteLine("Script único generado: " + Path.GetFullPath(destino));
                     return 0;
                 }
 
@@ -278,7 +294,9 @@ namespace Instalador
                 // Sin --scripts se usan los .sql embebidos en el .exe.
                 CarpetaScripts = ValorArg(args, "--scripts"),
                 InstalarSistema = !TieneFlag(args, "--test") && !TieneFlag(args, "--solo-base")
+                                  && !TieneFlag(args, "--desde-setup")
             };
+            if (TieneFlag(args, "--desde-setup")) o.CarpetaInstalacion = CarpetaPropia();
             string carpeta = ValorArg(args, "--carpeta");
             if (!string.IsNullOrWhiteSpace(carpeta)) o.CarpetaInstalacion = carpeta;
 
@@ -357,11 +375,21 @@ namespace Instalador
             Console.WriteLine("  --backup <ruta.bak> Backup a restaurar (con --modo restaurar). Lo lee el servicio de SQL Server.");
             Console.WriteLine("  --carpeta <ruta>    Carpeta donde se instala el sistema (por defecto Archivos de programa\\PCFORGE).");
             Console.WriteLine("  --solo-base         Solo prepara la base; no copia los archivos del sistema.");
+            Console.WriteLine("  --desde-setup       Lo usa PCFORGE_Setup.exe: el sistema ya está copiado al lado de este exe;");
+            Console.WriteLine("                      solo prepara la base y escribe conexion.config.");
             Console.WriteLine("  --desinstalar       Quita el sistema del equipo (la base de datos se conserva).");
             Console.WriteLine("  --test              Corre la prueba del instalador sobre una base temporal.");
+            Console.WriteLine("  --exportar-script <archivo.sql>");
+            Console.WriteLine("                      Genera un único .sql con todos los scripts en el orden del instalador");
+            Console.WriteLine("                      (crea la base indicada en --bd si falta). No se conecta a SQL Server.");
             Console.WriteLine("  --silent            No pide confirmación.");
             Console.WriteLine("  --help              Muestra esta ayuda.");
         }
+
+        // El setup de Inno ya copió el sistema y lo registra él mismo: el instalador
+        // solo prepara la base y escribe conexion.config al lado de su propia copia.
+        private static string CarpetaPropia() =>
+            AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
 
         private static string ValorArg(string[] args, string clave)
         {

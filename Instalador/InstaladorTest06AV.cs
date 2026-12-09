@@ -9,7 +9,8 @@ namespace Instalador
     /// Prueba del Instalador. Trabaja sobre una base temporal (nombre + "_TestInstalador")
     /// y nunca toca la base real. Casos:
     ///   1. Instalación nueva: tablas requeridas, usuario admin y procedimientos clave.
-    ///   2. Reparar sobre la base existente: los scripts son idempotentes (no duplican datos).
+    ///   2. Reparar sobre la base existente: los scripts son idempotentes (no duplican datos)
+    ///      y conservan el circuito de compras (pedido de cotización aprobado -> orden de compra).
     ///   3. Reinstalar desde cero: hace backup previo y deja la base limpia.
     ///   4. Restaurar sobre reinstalación: el backup vuelve a dejar los datos previos.
     /// Al terminar borra la base temporal y, si el servidor es local, los .bak generados.
@@ -21,8 +22,31 @@ namespace Instalador
 
         private static readonly string[] ProcedimientosClave =
         {
-            "sp_ObtenerPatentesUsuario", "sp_Componentes_ReservarStock"
+            "sp_ObtenerPatentesUsuario", "sp_Componentes_ReservarStock",
+            "sp_Cotizacion_Registrar", "sp_OrdenesCompra_RegistrarDesdeCotizacion",
+            "sp_OrdenesCompra_SiguienteNumero"
         };
+
+        private const string CircuitoCompras =
+            "DECLARE @prov NVARCHAR(20), @n INT, @x XML, @dni NVARCHAR(20) = (SELECT TOP 1 Dni FROM Usuarios WHERE Login = 'admin'); " +
+            "INSERT INTO Proveedores (Nombre, Cuit, Email, Telefono, Direccion) " +
+            "VALUES (N'Proveedor de prueba', N'20-99999999-7', N'prueba@pcforge.test', N'0', N'-'); " +
+            "SET @prov = N'20-99999999-7'; " +
+            "SET @x = (SELECT TOP 2 Codigo AS [@c], 2 AS [@q], 10.50 AS [@p] FROM Componentes ORDER BY Codigo " +
+            "FOR XML PATH('d'), ROOT('detalle'), TYPE); " +
+            "EXEC sp_Cotizacion_Registrar N'COT-TEST', @prov, '2030-01-01', " +
+            "@dni, N'prueba', @x; " +
+            "UPDATE PedidosCotizacion SET Estado = 1 WHERE Numero = N'COT-TEST'; " +
+            "EXEC sp_OrdenesCompra_RegistrarDesdeCotizacion N'OC-TEST', N'COT-TEST', '2030-01-01', @n OUTPUT;";
+
+        private const string CircuitoComprasConsistente =
+            "IF NOT EXISTS (SELECT 1 FROM OrdenesCompra o JOIN PedidosCotizacion p ON p.IdOrdenCompra = o.Id " +
+            "WHERE o.Id = N'OC-TEST' AND o.Estado = 1 AND o.CuitProveedor = p.CuitProveedor " +
+            "AND o.DniRepositor = p.DniRepositor) " +
+            "OR (SELECT COUNT(*) FROM OrdenCompraDetalle WHERE IdOrdenCompra = N'OC-TEST') <> " +
+            "(SELECT COUNT(*) FROM PedidoCotizacionDetalle WHERE NumeroCotizacion = N'COT-TEST') " +
+            "OR NOT EXISTS (SELECT 1 FROM OrdenCompraDetalle WHERE IdOrdenCompra = N'OC-TEST') " +
+            "THROW 50099, 'La orden de compra no coincide con el pedido de cotización aprobado.', 1;";
 
         private readonly OpcionesInstalacion06AV _base;
         private int _pasan;
@@ -65,6 +89,11 @@ namespace Instalador
                 int patentes = dal.ContarFilas("Patentes");
                 int componentes = dal.ContarFilas("Componentes");
 
+                dal.EjecutarLote(CircuitoCompras);
+                Comprobar(log, Consistente(dal), "Pedido de cotización aprobado -> orden de compra (Enviada)");
+                int ordenes = dal.ContarFilas("OrdenesCompra");
+                int pedidos = dal.ContarFilas("PedidosCotizacion");
+
                 log?.Invoke("");
                 log?.Invoke("--- Caso 2: reparar (re-ejecución idempotente) ---");
                 opciones.Modo = ModoInstalacion06AV.Reparar;
@@ -75,6 +104,10 @@ namespace Instalador
                                && dal.ContarFilas("Patentes") == patentes
                                && dal.ContarFilas("Componentes") == componentes,
                     "Los datos iniciales no se duplican al reparar");
+                Comprobar(log, dal.ContarFilas("OrdenesCompra") == ordenes
+                               && dal.ContarFilas("PedidosCotizacion") == pedidos
+                               && Consistente(dal),
+                    "Reparar conserva pedidos de cotización y órdenes de compra");
 
                 dal.EjecutarLote(
                     $"CREATE TABLE {TablaMarca} (Id INT NOT NULL PRIMARY KEY); " +
@@ -135,6 +168,12 @@ namespace Instalador
         {
             if (ok) _pasan++; else _fallan++;
             log?.Invoke($"[{(ok ? "PASA" : "FALLA")}] {descripcion}");
+        }
+
+        private static bool Consistente(InstaladorDAL06AV dal)
+        {
+            try { dal.EjecutarLote(CircuitoComprasConsistente); return true; }
+            catch { return false; }
         }
 
         private static string Faltantes(ResultadoInstalacion06AV r) =>

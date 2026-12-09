@@ -18,8 +18,9 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         private readonly ProveedoresBLL06AV _proveedoresBLL = new ProveedoresBLL06AV();
 
         private List<OrdenCompra06AV> _ordenes = new List<OrdenCompra06AV>();
-        private List<PedidoCotizacion06AV> _cotizaciones = new List<PedidoCotizacion06AV>();
-        private OrdenCompra06AV _sel;
+        private List<PedidoCotizacion06AV> _pedidos = new List<PedidoCotizacion06AV>();
+        private PedidoCotizacion06AV _sel;
+        private OrdenCompra06AV _pedidoEnArmado;
 
         private Label lblTitulo;
         private ComboBox cboFiltro;
@@ -27,19 +28,19 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
         private Panel pnlLista;
         private Label lblListaTit;
-        private FlowLayoutPanel flpOrdenes;
+        private FlowLayoutPanel flpPedidos;
         private Label lblListaVacia;
 
-        private Panel pnlMesa, pnlCabOrden, pnlNueva;
-        private Label lblOrdenTit, lblOrdenDet, lblOfertasTit, lblMesaVacia;
+        private Panel pnlMesa, pnlCabPedido, pnlAcciones;
+        private Label lblPedidoTit, lblPedidoDet, lblOfertasTit, lblMesaVacia;
         private FlowLayoutPanel flpOfertas;
 
         private Panel pnlComparar;
         private Label lblCompararTit;
         private DataGridView dgvComparar;
 
-        private Label lblNuevaTit, lblNuevaAyuda;
-        private Button btnRegistrar;
+        private Label lblAccionTit, lblAccionAyuda;
+        private Button btnPrincipal, btnSecundario;
         private Panel pnlCotizador;
         private PedidoCotizacionControl06AV cotizador;
 
@@ -61,11 +62,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         {
             lblTitulo = new Label { AutoSize = true, Location = new Point(6, 16) };
 
-            cboFiltro = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Width = 190
-            };
+            cboFiltro = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 };
             cboFiltro.SelectedIndexChanged += (s, e) => RefrescarLista();
 
             btnActualizar = NuevoBoton(120);
@@ -73,12 +70,8 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
             var flpCab = new FlowLayoutPanel
             {
-                Dock = DockStyle.Right,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Padding = new Padding(0, 12, 10, 0)
+                Dock = DockStyle.Right, FlowDirection = FlowDirection.LeftToRight, WrapContents = false,
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 12, 10, 0)
             };
             flpCab.Controls.Add(cboFiltro);
             flpCab.Controls.Add(btnActualizar);
@@ -89,43 +82,49 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
             lblListaTit = new Label { Dock = DockStyle.Top, Height = 26, AutoSize = false, Padding = new Padding(4, 4, 0, 0) };
             lblListaVacia = new Label { Dock = DockStyle.Top, Height = 60, AutoSize = false, Padding = new Padding(4, 10, 4, 0), Visible = false };
-            flpOrdenes = new FlowLayoutPanel
+            flpPedidos = new FlowLayoutPanel
             {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                AutoScroll = true,
-                Padding = new Padding(0, 4, 0, 8)
+                Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+                AutoScroll = true, Padding = new Padding(0, 4, 0, 8)
             };
 
-            pnlLista = new Panel { Dock = DockStyle.Left, Width = 300, Padding = new Padding(10, 0, 10, 8) };
-            pnlLista.Controls.Add(flpOrdenes);
+            pnlLista = new Panel { Dock = DockStyle.Left, Width = 320, Padding = new Padding(10, 0, 10, 8) };
+            pnlLista.Controls.Add(flpPedidos);
             pnlLista.Controls.Add(lblListaVacia);
             pnlLista.Controls.Add(lblListaTit);
 
-            lblOrdenTit = new Label { AutoSize = false, Dock = DockStyle.Top, Height = 30, Padding = new Padding(2, 4, 0, 0) };
-            lblOrdenDet = new Label { AutoSize = false, Dock = DockStyle.Top, Height = 42, Padding = new Padding(2, 0, 0, 0) };
-            pnlCabOrden = new Panel { Dock = DockStyle.Top, Height = 78, Padding = new Padding(14, 8, 14, 0) };
-            pnlCabOrden.Controls.Add(lblOrdenDet);
-            pnlCabOrden.Controls.Add(lblOrdenTit);
+            lblPedidoTit = new Label { AutoSize = false, Dock = DockStyle.Top, Height = 30, Padding = new Padding(2, 4, 0, 0) };
+            lblPedidoDet = new Label { AutoSize = false, Dock = DockStyle.Top, Height = 60, Padding = new Padding(2, 0, 0, 0) };
+            pnlCabPedido = new Panel { Dock = DockStyle.Top, Height = 96, Padding = new Padding(14, 8, 14, 0) };
+            pnlCabPedido.Controls.Add(lblPedidoDet);
+            pnlCabPedido.Controls.Add(lblPedidoTit);
 
-            lblNuevaTit = new Label { AutoSize = true, Margin = new Padding(0, 8, 0, 0) };
-            lblNuevaAyuda = new Label { AutoSize = true, Margin = new Padding(0, 4, 0, 8) };
-            btnRegistrar = NuevoBoton(260);
-            btnRegistrar.Margin = new Padding(0, 0, 0, 4);
-            btnRegistrar.Click += (s, e) => AbrirCotizador();
+            lblAccionTit = new Label { AutoSize = true, Margin = new Padding(0, 8, 0, 0) };
+            lblAccionAyuda = new Label { AutoSize = true, MaximumSize = new Size(640, 0), Margin = new Padding(0, 4, 0, 8) };
+            btnPrincipal = NuevoBoton(280);
+            btnPrincipal.Margin = new Padding(0, 0, 8, 4);
+            btnSecundario = NuevoBoton(280);
+            btnSecundario.Margin = new Padding(0, 0, 0, 4);
 
-            var flpNueva = new FlowLayoutPanel
+            var flpBotones = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight, WrapContents = false,
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0)
+            };
+            flpBotones.Controls.Add(btnPrincipal);
+            flpBotones.Controls.Add(btnSecundario);
+
+            var flpAcciones = new FlowLayoutPanel
             {
                 Dock = DockStyle.Bottom, FlowDirection = FlowDirection.TopDown, WrapContents = false,
                 AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(14, 4, 14, 8)
             };
-            flpNueva.Controls.AddRange(new Control[] { lblNuevaTit, lblNuevaAyuda, btnRegistrar });
-            pnlNueva = flpNueva;
+            flpAcciones.Controls.AddRange(new Control[] { lblAccionTit, lblAccionAyuda, flpBotones });
+            pnlAcciones = flpAcciones;
 
             cotizador = new PedidoCotizacionControl06AV { Dock = DockStyle.Fill };
             cotizador.Cancelado += (s, e) => MostrarMesa();
-            cotizador.Confirmado += (s, c) => RegistrarOferta(c);
+            cotizador.Confirmado += (s, c) => RegistrarPedido(c);
             cotizador.NuevoProveedor += (s, e) => NuevoProveedor();
             pnlCotizador = new Panel { Dock = DockStyle.Fill, Visible = false };
             pnlCotizador.Controls.Add(cotizador);
@@ -134,11 +133,8 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             lblMesaVacia = new Label { Dock = DockStyle.Top, Height = 40, AutoSize = false, Padding = new Padding(16, 8, 0, 0) };
             flpOfertas = new FlowLayoutPanel
             {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = true,
-                AutoScroll = true,
-                Padding = new Padding(14, 4, 8, 8)
+                Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = true,
+                AutoScroll = true, Padding = new Padding(14, 4, 8, 8)
             };
 
             lblCompararTit = new Label { Dock = DockStyle.Top, Height = 26, AutoSize = false, Padding = new Padding(0, 4, 0, 0) };
@@ -160,8 +156,8 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             pnlMesa.Controls.Add(pnlComparar);
             pnlMesa.Controls.Add(lblMesaVacia);
             pnlMesa.Controls.Add(lblOfertasTit);
-            pnlMesa.Controls.Add(pnlCabOrden);
-            pnlMesa.Controls.Add(pnlNueva);
+            pnlMesa.Controls.Add(pnlCabPedido);
+            pnlMesa.Controls.Add(pnlAcciones);
 
             Controls.Add(pnlMesa);
             Controls.Add(pnlLista);
@@ -171,11 +167,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
         private static Button NuevoBoton(int ancho) => new Button
         {
-            Width = ancho,
-            Height = 32,
-            Margin = new Padding(6, 0, 0, 0),
-            FlatStyle = FlatStyle.Flat,
-            Cursor = Cursors.Hand
+            Width = ancho, Height = 32, Margin = new Padding(6, 0, 0, 0), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand
         };
 
         #endregion
@@ -187,121 +179,110 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             try
             {
                 _ordenes = _bll.ObtenerOrdenesCompra() ?? new List<OrdenCompra06AV>();
-                _cotizaciones = _bll.ObtenerCotizaciones() ?? new List<PedidoCotizacion06AV>();
+                _pedidos = _bll.ObtenerCotizaciones() ?? new List<PedidoCotizacion06AV>();
                 RefrescarLista();
             }
             catch (Exception ex) { MostrarError(ex.Message); }
         }
 
-        private List<PedidoCotizacion06AV> OfertasDe(OrdenCompra06AV oc) =>
-            oc == null
-                ? new List<PedidoCotizacion06AV>()
-                : _cotizaciones.Where(c => c.NumeroCompra == oc.Id)
-                               .OrderBy(c => c.Costo)
-                               .ToList();
+        private OrdenCompra06AV OrdenDe(PedidoCotizacion06AV p) =>
+            p != null && p.TieneOrdenCompra ? _ordenes.FirstOrDefault(o => o.Id == p.NumeroCompra) : null;
 
-        private enum Situacion { SinOfertas, ConOfertas, Adjudicada, Cerrada }
+        private static HashSet<string> Codigos(PedidoCotizacion06AV p) =>
+            new HashSet<string>(p.ComponentesPedidos.Where(d => d.Componente != null).Select(d => d.Componente.Codigo),
+                                StringComparer.OrdinalIgnoreCase);
 
-        private Situacion SituacionDe(OrdenCompra06AV oc)
+        /// <summary>Pedidos de los mismos componentes (a distintos proveedores): se comparan entre sí.</summary>
+        private List<PedidoCotizacion06AV> Comparables(PedidoCotizacion06AV p)
         {
-            switch (oc.Estado)
-            {
-                case EstadoOrdenCompra06AV.Finalizada:
-                case EstadoOrdenCompra06AV.Anulada:
-                case EstadoOrdenCompra06AV.CerradaConFaltante:
-                    return Situacion.Cerrada;
-                case EstadoOrdenCompra06AV.Enviada:
-                case EstadoOrdenCompra06AV.RecibidaParcial:
-                    return Situacion.Adjudicada;
-            }
-            return OfertasDe(oc).Any(c => c.Estado == EstadoCotizacion06AV.PorAprobar)
-                ? Situacion.ConOfertas
-                : Situacion.SinOfertas;
+            if (p == null) return new List<PedidoCotizacion06AV>();
+            HashSet<string> propios = Codigos(p);
+            return _pedidos.Where(x => x.Numero == p.Numero || (Codigos(x).SetEquals(propios) &&
+                                       (x.Abierto || x.FechaEmision.Date >= p.FechaEmision.Date.AddDays(-30))))
+                           .OrderBy(x => x.Costo)
+                           .ToList();
         }
 
-        private static int UnidadesDe(OrdenCompra06AV oc) =>
-            oc?.ComponentesFaltantes == null ? 0 : oc.ComponentesFaltantes.Sum(d => d.Cantidad);
+        private static int UnidadesDe(PedidoCotizacion06AV p) => p?.ComponentesPedidos?.Sum(d => d.Cantidad) ?? 0;
+
+        private static int Prioridad(PedidoCotizacion06AV p) =>
+            p.Estado == EstadoCotizacion06AV.PorAprobar ? 0 : p.Abierto ? 1 : 2;
 
         #endregion
 
-        #region Lista de órdenes
+        #region Lista de pedidos
 
         private void RefrescarLista()
         {
             var t = GestorIdioma06AV.Instancia;
-            int? seleccionada = _sel?.NumeroCompra;
+            string seleccionado = _sel?.Numero;
 
-            flpOrdenes.SuspendLayout();
-            foreach (Control c in flpOrdenes.Controls.Cast<Control>().ToList()) c.Dispose();
-            flpOrdenes.Controls.Clear();
+            flpPedidos.SuspendLayout();
+            foreach (Control c in flpPedidos.Controls.Cast<Control>().ToList()) c.Dispose();
+            flpPedidos.Controls.Clear();
 
-            List<OrdenCompra06AV> visibles = _ordenes
+            List<PedidoCotizacion06AV> visibles = _pedidos
                 .Where(PasaFiltro)
-                .OrderBy(o => SituacionDe(o) == Situacion.ConOfertas ? 0
-                            : SituacionDe(o) == Situacion.SinOfertas ? 1 : 2)
-                .ThenBy(o => o.FechaLimite)
+                .OrderBy(Prioridad)
+                .ThenBy(p => p.Abierto ? p.FechaLimite : DateTime.MaxValue)
+                .ThenByDescending(p => p.FechaEmision)
                 .ToList();
 
-            foreach (OrdenCompra06AV oc in visibles)
+            foreach (PedidoCotizacion06AV p in visibles)
             {
-                List<PedidoCotizacion06AV> ofertas = OfertasDe(oc);
-                Situacion sit = SituacionDe(oc);
-                int dias = (int)(oc.FechaLimite.Date - DateTime.Today).TotalDays;
-                bool cerrada = sit == Situacion.Cerrada;
+                int dias = (int)(p.FechaLimite.Date - DateTime.Today).TotalDays;
+                OrdenCompra06AV oc = OrdenDe(p);
+                var chips = new List<string> { TextoEstado(p) };
+                if (oc != null) chips.Add(t.Obtener("pcf_pc_oc_num", oc.NumeroCompra));
 
                 var tarjeta = new TarjetaOrden06AV
                 {
-                    Etiqueta = oc,
-                    Clave = "#" + oc.NumeroCompra,
-                    Titulo = t.Obtener("pcf_cot_items",
-                                       oc.ComponentesFaltantes.Count, UnidadesDe(oc)),
-                    Subtitulo = t.Obtener("pcf_repositor") + ": " +
-                                (oc.RepositorSolicitante != null ? oc.RepositorSolicitante.Login : "-"),
-                    Chips = new[] { TextoSituacion(sit, oc), t.Obtener("pcf_cot_ofertas_n", ofertas.Count) },
-                    PieIzquierda = t.Obtener("pcf_f_limite") + ": " + oc.FechaLimite.ToShortDateString(),
-                    TextoPlazo = cerrada ? null : TextoPlazo(dias),
-                    Urgencia = cerrada ? 0 : (dias < 0 ? 2 : (dias <= 2 ? 1 : 0))
+                    Etiqueta = p,
+                    Clave = p.Numero,
+                    Titulo = p.Proveedor?.Nombre ?? "-",
+                    Subtitulo = t.Obtener("pcf_cot_items", p.ComponentesPedidos.Count, UnidadesDe(p)) + "  ·  " + p.Costo.ToString("C0"),
+                    Chips = chips.ToArray(),
+                    PieIzquierda = t.Obtener("pcf_f_limite") + ": " + p.FechaLimite.ToShortDateString(),
+                    TextoPlazo = p.Abierto ? TextoPlazo(dias) : null,
+                    Urgencia = p.Abierto ? (dias < 0 ? 2 : (dias <= 2 ? 1 : 0)) : 0
                 };
-                var ocLocal = oc;
-                tarjeta.Elegida += (s, e) => Seleccionar(ocLocal);
-                flpOrdenes.Controls.Add(tarjeta);
+                var local = p;
+                tarjeta.Elegida += (s, e) => Seleccionar(local);
+                flpPedidos.Controls.Add(tarjeta);
             }
 
-            flpOrdenes.ResumeLayout();
+            flpPedidos.ResumeLayout();
             AjustarAnchoTarjetas();
 
+            lblListaVacia.Text = t.Obtener("pcf_pc_vacio");
             lblListaVacia.Visible = visibles.Count == 0;
-            lblListaTit.Text = t.Obtener("pcf_cot_ordenes") + "  (" + visibles.Count + ")";
+            lblListaTit.Text = t.Obtener("pcf_pc_lista") + "  (" + visibles.Count + ")";
 
-            OrdenCompra06AV nueva = seleccionada.HasValue
-                ? visibles.FirstOrDefault(o => o.NumeroCompra == seleccionada.Value)
-                : null;
-            Seleccionar(nueva ?? visibles.FirstOrDefault());
+            PedidoCotizacion06AV nuevo = seleccionado != null ? visibles.FirstOrDefault(p => p.Numero == seleccionado) : null;
+            Seleccionar(nuevo ?? visibles.FirstOrDefault());
         }
 
-        private bool PasaFiltro(OrdenCompra06AV oc)
+        private bool PasaFiltro(PedidoCotizacion06AV p)
         {
             switch (cboFiltro.SelectedIndex)
             {
-                case 1: return SituacionDe(oc) == Situacion.SinOfertas;
-                case 2: return SituacionDe(oc) == Situacion.ConOfertas;
-                case 3: return SituacionDe(oc) == Situacion.Adjudicada
-                            || SituacionDe(oc) == Situacion.Cerrada;
+                case 1: return p.Estado == EstadoCotizacion06AV.PorAprobar;
+                case 2: return p.Estado == EstadoCotizacion06AV.Aprobado && !p.TieneOrdenCompra;
+                case 3: return p.TieneOrdenCompra;
+                case 4: return p.Estado == EstadoCotizacion06AV.Desaprobada;
                 default: return true;
             }
         }
 
-        private string TextoSituacion(Situacion s, OrdenCompra06AV oc = null)
+        private string TextoEstado(PedidoCotizacion06AV p)
         {
             var t = GestorIdioma06AV.Instancia;
-            if (s == Situacion.Cerrada && oc != null && oc.Estado != EstadoOrdenCompra06AV.Finalizada)
-                return t.Obtener("pcf_oc_est_" + oc.Estado);
-            switch (s)
+            switch (p.Estado)
             {
-                case Situacion.SinOfertas: return t.Obtener("pcf_cot_sit_sin");
-                case Situacion.ConOfertas: return t.Obtener("pcf_cot_sit_con");
-                case Situacion.Adjudicada: return t.Obtener("pcf_cot_sit_adj");
-                default: return t.Obtener("pcf_cot_sit_cerrada");
+                case EstadoCotizacion06AV.PorAprobar: return t.Obtener("pcf_pc_est_por_aprobar");
+                case EstadoCotizacion06AV.Aprobado:
+                    return p.TieneOrdenCompra ? t.Obtener("pcf_pc_est_con_oc") : t.Obtener("pcf_pc_est_aprobado");
+                default: return t.Obtener("pcf_pc_est_desaprobada");
             }
         }
 
@@ -315,17 +296,17 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
         private void AjustarAnchoTarjetas()
         {
-            int ancho = Math.Max(200, flpOrdenes.ClientSize.Width - 22);
-            foreach (Control c in flpOrdenes.Controls) c.Width = ancho;
+            int ancho = Math.Max(200, flpPedidos.ClientSize.Width - 22);
+            foreach (Control c in flpPedidos.Controls) c.Width = ancho;
         }
 
-        private void Seleccionar(OrdenCompra06AV oc)
+        private void Seleccionar(PedidoCotizacion06AV p)
         {
-            _sel = oc;
-            foreach (Control c in flpOrdenes.Controls)
+            _sel = p;
+            foreach (Control c in flpPedidos.Controls)
                 if (c is TarjetaOrden06AV t)
                 {
-                    bool esta = ReferenceEquals(t.Etiqueta, oc);
+                    bool esta = ReferenceEquals(t.Etiqueta, p);
                     if (t.Seleccionada != esta) { t.Seleccionada = esta; t.Invalidate(); }
                 }
             RefrescarMesa();
@@ -333,7 +314,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
         #endregion
 
-        #region Mesa de ofertas
+        #region Mesa del pedido
 
         private void RefrescarMesa()
         {
@@ -345,33 +326,32 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
             if (_sel == null)
             {
-                lblOrdenTit.Text = string.Empty;
-                lblOrdenDet.Text = string.Empty;
+                lblPedidoTit.Text = string.Empty;
+                lblPedidoDet.Text = string.Empty;
                 lblOfertasTit.Text = string.Empty;
-                lblMesaVacia.Text = t.Obtener("pcf_cot_elegi_orden");
+                lblMesaVacia.Text = t.Obtener("pcf_pc_elegi");
                 lblMesaVacia.Visible = true;
-                pnlNueva.Visible = false;
+                pnlAcciones.Visible = false;
                 pnlComparar.Visible = false;
                 flpOfertas.ResumeLayout();
                 return;
             }
 
-            List<PedidoCotizacion06AV> ofertas = OfertasDe(_sel);
-            Situacion sit = SituacionDe(_sel);
-            bool resoluble = sit == Situacion.ConOfertas || sit == Situacion.SinOfertas;
             bool puedeAprobar = Puede(PatenteEnum06AV.AprobarCotizacion);
-            bool puedeCotizar = Puede(PatenteEnum06AV.RegistrarOrdenCompra);
 
-            lblOrdenTit.Text = t.Obtener("pcf_orden_num") + " #" + _sel.NumeroCompra +
-                               "   —   " + TextoSituacion(sit, _sel);
-            lblOrdenDet.Text =
-                string.Join("   ·   ", _sel.ComponentesFaltantes
+            lblPedidoTit.Text = t.Obtener("pcf_pc_titulo") + " " + _sel.Numero + "   —   " + TextoEstado(_sel);
+            lblPedidoDet.Text =
+                string.Join("   ·   ", _sel.ComponentesPedidos
                     .Select(d => (d.Componente != null ? d.Componente.Descripcion : "?") + " ×" + d.Cantidad)) +
                 Environment.NewLine +
                 t.Obtener("pcf_f_limite") + ": " + _sel.FechaLimite.ToShortDateString() +
-                "   ·   " + t.Obtener("pcf_cot_unidades", UnidadesDe(_sel));
+                "   ·   " + t.Obtener("pcf_f_emision") + ": " + _sel.FechaEmision.ToShortDateString() +
+                "   ·   " + t.Obtener("pcf_repositor") + ": " + (_sel.RepositorSolicitante?.Login ?? "-") +
+                (_sel.GerenteAprobador != null && _sel.Estado != EstadoCotizacion06AV.PorAprobar
+                    ? "   ·   " + t.Obtener("pcf_pc_resolvio", _sel.GerenteAprobador.Login) : "");
 
-            lblOfertasTit.Text = t.Obtener("pcf_cot_ofertas") + "  (" + ofertas.Count + ")";
+            List<PedidoCotizacion06AV> ofertas = Comparables(_sel);
+            lblOfertasTit.Text = t.Obtener("pcf_pc_ofertas") + "  (" + ofertas.Count + ")";
 
             decimal mejor = ofertas.Count > 0 ? ofertas.Min(c => c.Costo) : 0m;
             decimal peor = ofertas.Count > 0 ? ofertas.Max(c => c.Costo) : 0m;
@@ -385,74 +365,156 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
                     MejorCosto = mejor,
                     PeorCosto = peor,
                     Unidades = unidades,
-                    EsMejor = ofertas.Count > 1 && cot.Costo == mejor
-                                                && cot.Estado != EstadoCotizacion06AV.Desaprobada,
-                    PermiteResolver = resoluble && puedeAprobar,
+                    EsMejor = ofertas.Count > 1 && cot.Costo == mejor && cot.Estado != EstadoCotizacion06AV.Desaprobada,
+                    PermiteResolver = puedeAprobar && cot.Estado == EstadoCotizacion06AV.PorAprobar,
                     TextoMejor = t.Obtener("pcf_cot_mejor"),
-                    TextoAprobar = t.Obtener("pcf_cot_adjudicar"),
-                    TextoDescartar = t.Obtener("pcf_cot_descartar"),
+                    TextoAprobar = t.Obtener("pcf_aprobar"),
+                    TextoDescartar = t.Obtener("pcf_pc_desaprobar"),
                     TextoUnidad = t.Obtener("pcf_cot_por_unidad"),
                     TextoSinCondiciones = t.Obtener("pcf_cot_sin_cond"),
                     TextoEstadoAprobada = cot.GerenteAprobador != null
-                        ? t.Obtener("pcf_cot_adjudicada_por", cot.GerenteAprobador.Login)
-                        : t.Obtener("pcf_cot_adjudicada"),
-                    TextoEstadoDescartada = t.Obtener("pcf_cot_descartada"),
-                    TextoEstadoPendiente = t.Obtener("pcf_est_por_aprobar")
+                        ? t.Obtener("pcf_pc_aprobado_por", cot.GerenteAprobador.Login)
+                        : t.Obtener("pcf_pc_est_aprobado"),
+                    TextoEstadoDescartada = t.Obtener("pcf_pc_est_desaprobada"),
+                    TextoEstadoPendiente = t.Obtener("pcf_pc_est_por_aprobar")
                 };
-                var cotLocal = cot;
-                tarjeta.Aprobar += (s, e) => Resolver(cotLocal, true);
-                tarjeta.Descartar += (s, e) => Resolver(cotLocal, false);
+                var local = cot;
+                tarjeta.Aprobar += (s, e) => Resolver(local, true);
+                tarjeta.Descartar += (s, e) => Resolver(local, false);
                 flpOfertas.Controls.Add(tarjeta);
             }
 
-            lblMesaVacia.Text = t.Obtener("pcf_cot_sin_ofertas");
-            lblMesaVacia.Visible = ofertas.Count == 0;
-            pnlNueva.Visible = resoluble && puedeCotizar;
-            if (resoluble && !puedeAprobar && ofertas.Any(c => c.Estado == EstadoCotizacion06AV.PorAprobar))
+            lblMesaVacia.Visible = false;
+            if (!puedeAprobar && _sel.Estado == EstadoCotizacion06AV.PorAprobar)
                 lblOfertasTit.Text += "   ·   " + t.Obtener("pcf_oc_espera_aprobacion");
 
+            ArmarAcciones();
             ArmarComparacion(ofertas);
             flpOfertas.ResumeLayout();
             AplicarTemaMesa();
         }
 
-        private void Resolver(PedidoCotizacion06AV cot, bool adjudicar)
+        private void ArmarAcciones()
+        {
+            var t = GestorIdioma06AV.Instancia;
+            bool puedeAprobar = Puede(PatenteEnum06AV.AprobarCotizacion);
+            bool puedePedir = Puede(PatenteEnum06AV.RegistrarOrdenCompra);
+
+            btnPrincipal.Visible = btnSecundario.Visible = false;
+            btnPrincipal.Click -= AccionPrincipal;
+            btnSecundario.Click -= AccionNuevoPedido;
+
+            OrdenCompra06AV oc = OrdenDe(_sel);
+            if (oc != null)
+            {
+                lblAccionTit.Text = t.Obtener("pcf_pc_oc_tit");
+                lblAccionAyuda.Text = t.Obtener("pcf_pc_oc_generada", oc.NumeroCompra);
+            }
+            else if (_sel.Estado == EstadoCotizacion06AV.Aprobado)
+            {
+                lblAccionTit.Text = t.Obtener("pcf_pc_oc_tit");
+                lblAccionAyuda.Text = puedeAprobar
+                    ? t.Obtener("pcf_pc_oc_ayuda", _sel.Proveedor?.Nombre ?? "-")
+                    : t.Obtener("pcf_pc_oc_espera");
+                if (puedeAprobar)
+                {
+                    btnPrincipal.Text = t.Obtener("pcf_pc_registrar_oc");
+                    btnPrincipal.Click += AccionPrincipal;
+                    btnPrincipal.Visible = true;
+                }
+            }
+            else
+            {
+                bool desaprobado = _sel.Estado == EstadoCotizacion06AV.Desaprobada;
+                lblAccionTit.Text = t.Obtener("pcf_pc_nuevo_tit");
+                lblAccionAyuda.Text = t.Obtener(desaprobado ? "pcf_pc_nuevo_ayuda_desaprobado" : "pcf_pc_nuevo_ayuda_otro");
+                if (puedePedir)
+                {
+                    btnSecundario.Text = "＋  " + t.Obtener(desaprobado ? "pcf_pc_nuevo_pedido" : "pcf_pc_otro_proveedor");
+                    btnSecundario.Click += AccionNuevoPedido;
+                    btnSecundario.Visible = true;
+                }
+            }
+            pnlAcciones.Visible = true;
+        }
+
+        private void AccionPrincipal(object sender, EventArgs e) => RegistrarOrden(_sel);
+
+        private void AccionNuevoPedido(object sender, EventArgs e) => AbrirCotizador();
+
+        private void Resolver(PedidoCotizacion06AV cot, bool aprobar)
         {
             var t = GestorIdioma06AV.Instancia;
             string proveedor = cot.Proveedor != null ? cot.Proveedor.Nombre : "-";
 
             bool ok = ConfirmacionForm.Mostrar(
-                adjudicar
-                    ? t.Obtener("pcf_cot_confirmar_adj", proveedor, cot.Costo.ToString("C0"))
-                    : t.Obtener("pcf_cot_confirmar_desc", proveedor),
+                aprobar ? t.Obtener("pcf_pc_confirmar_aprobar", proveedor, cot.Costo.ToString("C0"))
+                        : t.Obtener("pcf_pc_confirmar_desaprobar", proveedor),
                 t.Obtener("pcf_menu_cotizaciones"),
-                adjudicar ? ConfirmacionForm.TipoConfirmacion.Info
-                          : ConfirmacionForm.TipoConfirmacion.Advertencia,
-                adjudicar ? t.Obtener("pcf_cot_adjudicar") : t.Obtener("pcf_cot_descartar"),
+                aprobar ? ConfirmacionForm.TipoConfirmacion.Info : ConfirmacionForm.TipoConfirmacion.Advertencia,
+                aprobar ? t.Obtener("pcf_aprobar") : t.Obtener("pcf_pc_desaprobar"),
                 t.Obtener("cancelar"), FindForm());
             if (!ok) return;
 
+            var gerente = UsuarioSesion06AV.Instancia().UsuarioActual;
+            if (aprobar && EsAutoaprobacion(cot, gerente) &&
+                !ConfirmacionForm.Mostrar(t.Obtener("pcf_pc_autoaprobacion", cot.Numero), t.Obtener("pcf_menu_cotizaciones"),
+                    ConfirmacionForm.TipoConfirmacion.Advertencia, t.Obtener("pcf_aprobar_igual"), t.Obtener("cancelar"), FindForm()))
+                return;
+
             try
             {
-                var gerente = UsuarioSesion06AV.Instancia().UsuarioActual;
-                OrdenCompra06AV oc = _sel;
-                if (adjudicar && ComprasControl.EsAutoaprobacion(oc, gerente) &&
-                    !ConfirmacionForm.Mostrar(t.Obtener("pcf_autoaprobacion", oc.NumeroCompra), t.Obtener("pcf_menu_cotizaciones"),
-                        ConfirmacionForm.TipoConfirmacion.Advertencia, t.Obtener("pcf_aprobar_igual"), t.Obtener("cancelar"), FindForm()))
-                    return;
-
-                if (adjudicar)
-                {
-                    PedidoCotizacion06AV aprobada = _bll.AprobarCotizacion(cot.Numero, gerente);
-                    Cargar();
-                    OrdenCompra06AV actual = _ordenes.FirstOrDefault(o => o.Id == oc?.Id) ?? oc;
-                    if (actual != null) ComprobanteCompras06AV.Ofrecer(actual, aprobada ?? cot, true, FindForm());
-                }
-                else
+                if (!aprobar)
                 {
                     _bll.DesaprobarCotizacion(cot.Numero, gerente);
                     Cargar();
+                    return;
                 }
+
+                PedidoCotizacion06AV aprobada = _bll.AprobarCotizacion(cot.Numero, gerente);
+                Cargar();
+
+                if (aprobada.TieneOrdenCompra)
+                {
+                    OrdenCompra06AV legado = _ordenes.FirstOrDefault(o => o.Id == aprobada.NumeroCompra);
+                    if (legado != null) ComprobanteCompras06AV.Ofrecer(legado, aprobada, true, FindForm());
+                    return;
+                }
+
+                PedidoCotizacion06AV recargada = _pedidos.FirstOrDefault(p => p.Numero == aprobada.Numero) ?? aprobada;
+                if (ConfirmacionForm.Mostrar(t.Obtener("pcf_pc_aprobado_registrar"), t.Obtener("pcf_menu_cotizaciones"),
+                        ConfirmacionForm.TipoConfirmacion.Info, t.Obtener("pcf_pc_registrar_oc"), t.Obtener("pcf_pc_mas_tarde"), FindForm()))
+                    RegistrarOrden(recargada, false);
+            }
+            catch (Exception ex) { MostrarError(ex.Message); }
+        }
+
+        private static bool EsAutoaprobacion(PedidoCotizacion06AV cot, Usuario06AV gerente) =>
+            cot?.RepositorSolicitante != null && gerente != null && !string.IsNullOrWhiteSpace(gerente.Dni) &&
+            string.Equals(cot.RepositorSolicitante.Dni, gerente.Dni, StringComparison.OrdinalIgnoreCase);
+
+        private void RegistrarOrden(PedidoCotizacion06AV cot, bool confirmar = true)
+        {
+            if (cot == null) return;
+            var t = GestorIdioma06AV.Instancia;
+            string proveedor = cot.Proveedor?.Nombre ?? "-";
+            DateTime limite = CompraInsumosBLL06AV.FechaLimiteSugerida(cot);
+
+            if (confirmar && !ConfirmacionForm.Mostrar(
+                    t.Obtener("pcf_pc_confirmar_oc", proveedor, cot.Costo.ToString("C0"), limite.ToShortDateString()),
+                    t.Obtener("pcf_menu_cotizaciones"), ConfirmacionForm.TipoConfirmacion.Info,
+                    t.Obtener("pcf_pc_registrar_oc"), t.Obtener("cancelar"), FindForm()))
+                return;
+
+            try
+            {
+                OrdenCompra06AV oc = _bll.RegistrarOrdenCompra(cot.Numero, limite, UsuarioSesion06AV.Instancia().UsuarioActual);
+                Cargar();
+                OrdenCompra06AV actual = _ordenes.FirstOrDefault(o => o.Id == oc.Id) ?? oc;
+                PedidoCotizacion06AV pedido = _pedidos.FirstOrDefault(p => p.Numero == cot.Numero) ?? cot;
+                ConfirmacionForm.MostrarInfo(t.Obtener("pcf_pc_oc_ok", actual.NumeroCompra, proveedor),
+                    t.Obtener("pcf_menu_cotizaciones"), ConfirmacionForm.TipoConfirmacion.Info, FindForm());
+                ComprobanteCompras06AV.Ofrecer(actual, pedido, true, FindForm());
             }
             catch (Exception ex) { MostrarError(ex.Message); }
         }
@@ -484,11 +546,10 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             foreach (PedidoCotizacion06AV c in conPrecios)
             {
                 string nombre = c.Proveedor?.Nombre ?? c.Numero;
-                if (c.Estado == EstadoCotizacion06AV.Desaprobada) nombre += " (" + t.Obtener("pcf_cot_descartada").ToLower() + ")";
+                if (c.Estado == EstadoCotizacion06AV.Desaprobada) nombre += " (" + t.Obtener("pcf_pc_est_desaprobada").ToLower() + ")";
                 else if (c.Estado == EstadoCotizacion06AV.Aprobado) nombre += " ✓";
                 int i = dgvComparar.Columns.Add("P" + c.Numero, nombre);
                 dgvComparar.Columns[i].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                dgvComparar.Columns[i].SortMode = DataGridViewColumnSortMode.NotSortable;
             }
             foreach (DataGridViewColumn col in dgvComparar.Columns) col.SortMode = DataGridViewColumnSortMode.NotSortable;
 
@@ -496,7 +557,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
                                      .Where(x => x.c.Estado != EstadoCotizacion06AV.Desaprobada).ToList();
             Font negrita = new Font("Segoe UI Semibold", 9f, FontStyle.Bold);
 
-            foreach (DetalleComponente06AV d in _sel.ComponentesFaltantes.Where(x => x.Componente != null))
+            foreach (DetalleComponente06AV d in _sel.ComponentesPedidos.Where(x => x.Componente != null))
             {
                 var celdas = new List<object> { d.Componente.Descripcion, d.Cantidad };
                 celdas.AddRange(conPrecios.Select(c => (object)c.PrecioDe(d.Componente.Codigo).ToString("C0")));
@@ -538,16 +599,31 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         private void AbrirCotizador()
         {
             if (_sel == null) return;
+
+            var detalle = _sel.ComponentesPedidos
+                .Where(d => d.Componente != null)
+                .Select(d => new DetalleComponente06AV { Componente = d.Componente, Cantidad = d.Cantidad })
+                .ToList();
+
             List<Proveedor06AV> proveedores;
-            try { proveedores = _proveedoresBLL.ObtenerActivos(); }
+            List<string> conPedido;
+            try
+            {
+                proveedores = _proveedoresBLL.ObtenerActivos();
+                conPedido = _bll.ProveedoresConPedidoAbierto(detalle);
+            }
             catch (Exception ex) { MostrarError(ex.Message); return; }
 
-            // Un proveedor con oferta abierta en esta orden se ve apagado: no puede ofertar dos veces.
-            var conOferta = OfertasDe(_sel)
-                .Where(c => c.Proveedor != null && c.Estado == EstadoCotizacion06AV.PorAprobar)
-                .Select(c => c.Proveedor.Id).Distinct().ToList();
+            _pedidoEnArmado = new OrdenCompra06AV
+            {
+                NumeroCompra = 0,
+                ComponentesFaltantes = detalle,
+                FechaLimite = CompraInsumosBLL06AV.FechaLimiteSugerida(_sel),
+                RepositorSolicitante = UsuarioSesion06AV.Instancia().UsuarioActual,
+                Estado = EstadoOrdenCompra06AV.Pendiente
+            };
 
-            cotizador.Cargar(_sel, proveedores, conOferta);
+            cotizador.Cargar(_pedidoEnArmado, proveedores, conPedido);
             pnlMesa.Visible = pnlLista.Visible = false;
             foreach (Control c in Controls) if (c.Dock == DockStyle.Top && c != pnlCotizador) c.Visible = false;
             pnlCotizador.Visible = true;
@@ -561,17 +637,20 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             pnlMesa.BringToFront();
         }
 
-        private void RegistrarOferta(CotizacionArmada06AV armada)
+        private void RegistrarPedido(CotizacionArmada06AV armada)
         {
             var t = GestorIdioma06AV.Instancia;
-            if (_sel == null || armada?.Proveedor == null) return;
+            if (_pedidoEnArmado == null || armada?.Proveedor == null) return;
             try
             {
-                var cot = _bll.RegistrarCotizacion(_sel.Id, armada.Proveedor.Id, armada.Precios, armada.Condiciones);
+                var pedido = _bll.RegistrarPedidoCotizacion(armada.Proveedor.Cuit, armada.Precios, _pedidoEnArmado.FechaLimite,
+                                                            armada.Condiciones, UsuarioSesion06AV.Instancia().UsuarioActual);
+                _pedidoEnArmado = null;
                 ConfirmacionForm.MostrarInfo(
-                    t.Obtener("pcf_cotp_ok", cot.Numero, armada.Proveedor.Nombre, cot.Costo.ToString("C2")),
+                    t.Obtener("pcf_pedido_cot_ok", pedido.Numero, armada.Proveedor.Nombre, pedido.Costo.ToString("C0")),
                     t.Obtener("pcf_menu_cotizaciones"), ConfirmacionForm.TipoConfirmacion.Info, FindForm());
                 MostrarMesa();
+                _sel = pedido;
                 Cargar();
             }
             catch (Exception ex) { MostrarError(ex.Message); }
@@ -586,8 +665,8 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
                 {
                     var proveedores = _proveedoresBLL.ObtenerActivos();
                     var creado = f.ProveedorCreado == null ? null
-                        : proveedores.FirstOrDefault(p => p.Id == f.ProveedorCreado.Id || p.Cuit == f.ProveedorCreado.Cuit);
-                    cotizador.RecargarProveedores(proveedores, creado?.Id);
+                        : proveedores.FirstOrDefault(p => p.Cuit == f.ProveedorCreado.Cuit);
+                    cotizador.RecargarProveedores(proveedores, creado?.Cuit);
                 }
                 catch (Exception ex) { MostrarError(ex.Message); }
             }
@@ -604,13 +683,14 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
             Tema.AplicarTitulo(lblTitulo);
             Tema.AplicarBotonSecundario(btnActualizar);
-            Tema.AplicarBotonPrimario(btnRegistrar);
+            Tema.AplicarBotonPrimario(btnPrincipal);
+            Tema.AplicarBotonSecundario(btnSecundario);
             Tema.AplicarEntrada(cboFiltro);
 
-            foreach (Control c in new Control[] { pnlLista, flpOrdenes, pnlMesa, flpOfertas, pnlCabOrden })
+            foreach (Control c in new Control[] { pnlLista, flpPedidos, pnlMesa, flpOfertas, pnlCabPedido })
                 c.BackColor = Tema.FondoApp;
 
-            pnlNueva.BackColor = Tema.FondoPanel;
+            pnlAcciones.BackColor = Tema.FondoPanel;
             pnlComparar.BackColor = Tema.FondoApp;
             Tema.AplicarSubtitulo(lblCompararTit);
             lblCompararTit.BackColor = Tema.FondoApp;
@@ -623,15 +703,15 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             lblListaTit.BackColor = Tema.FondoApp;
             Tema.AplicarSubtitulo(lblOfertasTit);
             lblOfertasTit.BackColor = Tema.FondoApp;
-            Tema.AplicarSubtitulo(lblNuevaTit);
-            lblNuevaTit.BackColor = Tema.FondoPanel;
+            Tema.AplicarSubtitulo(lblAccionTit);
+            lblAccionTit.BackColor = Tema.FondoPanel;
 
-            lblOrdenTit.Font = Tema.FuenteSubtit;
-            lblOrdenTit.ForeColor = Tema.TextoFuerte;
-            lblOrdenTit.BackColor = Tema.FondoApp;
-            lblOrdenDet.Font = Tema.FuenteRegular;
-            lblOrdenDet.ForeColor = Tema.TextoSuave;
-            lblOrdenDet.BackColor = Tema.FondoApp;
+            lblPedidoTit.Font = Tema.FuenteSubtit;
+            lblPedidoTit.ForeColor = Tema.TextoFuerte;
+            lblPedidoTit.BackColor = Tema.FondoApp;
+            lblPedidoDet.Font = Tema.FuenteRegular;
+            lblPedidoDet.ForeColor = Tema.TextoSuave;
+            lblPedidoDet.BackColor = Tema.FondoApp;
 
             foreach (Label l in new[] { lblListaVacia, lblMesaVacia })
             {
@@ -640,21 +720,21 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
                 l.BackColor = Tema.FondoApp;
             }
 
-            lblNuevaAyuda.Font = Tema.FuenteRegular;
-            lblNuevaAyuda.ForeColor = Tema.TextoSuave;
-            lblNuevaAyuda.BackColor = Tema.FondoPanel;
-            foreach (Control c in pnlNueva.Controls) c.BackColor = Tema.FondoPanel;
+            lblAccionAyuda.Font = Tema.FuenteRegular;
+            lblAccionAyuda.ForeColor = Tema.TextoSuave;
+            lblAccionAyuda.BackColor = Tema.FondoPanel;
+            foreach (Control c in pnlAcciones.Controls) c.BackColor = Tema.FondoPanel;
             cotizador.AplicarTema();
 
             AplicarTemaMesa();
-            if (_sel != null) ArmarComparacion(OfertasDe(_sel));
+            if (_sel != null) ArmarComparacion(Comparables(_sel));
             Invalidate(true);
         }
 
         private void AplicarTemaMesa()
         {
             foreach (Control c in flpOfertas.Controls) c.Invalidate();
-            foreach (Control c in flpOrdenes.Controls) c.Invalidate();
+            foreach (Control c in flpPedidos.Controls) c.Invalidate();
         }
 
         public void AplicarIdioma()
@@ -663,22 +743,21 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
 
             lblTitulo.Text = t.Obtener("pcf_menu_cotizaciones");
             btnActualizar.Text = t.Obtener("pcf_actualizar");
-            btnRegistrar.Text = "＋  " + t.Obtener("pcf_cot_pedir");
-            lblNuevaTit.Text = t.Obtener("pcf_cot_nueva");
-            lblNuevaAyuda.Text = t.Obtener("pcf_cot_nueva_ayuda");
 
             int filtro = cboFiltro.SelectedIndex;
             cboFiltro.Items.Clear();
             cboFiltro.Items.AddRange(new object[]
             {
-                t.Obtener("pcf_cot_f_todas"),
-                t.Obtener("pcf_cot_f_sin"),
-                t.Obtener("pcf_cot_f_con"),
-                t.Obtener("pcf_cot_f_resueltas")
+                t.Obtener("pcf_pc_f_todos"),
+                t.Obtener("pcf_pc_f_por_aprobar"),
+                t.Obtener("pcf_pc_f_aprobados"),
+                t.Obtener("pcf_pc_f_con_oc"),
+                t.Obtener("pcf_pc_f_desaprobados")
             });
             cboFiltro.SelectedIndex = filtro >= 0 ? filtro : 0;
+            cotizador.AplicarIdioma();
 
-            if (_ordenes.Count > 0) RefrescarLista();
+            if (_pedidos.Count > 0) RefrescarLista();
         }
 
         #endregion
@@ -686,7 +765,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            if (flpOrdenes != null) AjustarAnchoTarjetas();
+            if (flpPedidos != null) AjustarAnchoTarjetas();
         }
 
         private void MostrarError(string mensaje) => ConfirmacionForm.MostrarInfo(

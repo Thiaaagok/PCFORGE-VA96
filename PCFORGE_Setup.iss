@@ -3,10 +3,10 @@
 ;
 ;  Arma un único setup.exe con:
 ;    {app}\PCFORGE-ValdezThiago-96VA.exe + DLLs + Resources   (la aplicación)
-;    {app}\Instalador.exe                                       (instalador / reinstalador de BD)
-;    (los scripts NN_*.sql van embebidos dentro de Instalador.exe)
+;    {app}\PCFORGE-Instalador.exe                              (instalador / reinstalador de BD)
+;    (es Instalador\bin\Release\PCFORGE.exe renombrado; los scripts NN_*.sql van embebidos)
 ;
-;  Al terminar de copiar archivos ejecuta Instalador.exe (elevado):
+;  Al terminar de copiar archivos ejecuta PCFORGE-Instalador.exe --desde-setup (elevado):
 ;    - Primera vez: crea la base y la deja lista (usuario admin / Admin1234).
 ;    - Ya instalado: ofrece Reparar / Reinstalar desde cero / Restaurar un .bak,
 ;      siempre con backup automático previo.
@@ -59,16 +59,18 @@ Source: "{#AppBin}\{#MyAppExeName}.config"; DestDir: "{app}"; Flags: ignoreversi
 Source: "{#AppBin}\*.dll";                  DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppBin}\Resources\*";            DestDir: "{app}\Resources"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Instalador / reinstalador de base de datos
-Source: "{#InstBin}\Instalador.exe";        DestDir: "{app}"; Flags: ignoreversion
-Source: "{#InstBin}\Instalador.exe.config"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#InstBin}\PCFORGE.exe";        DestDir: "{app}"; DestName: "PCFORGE-Instalador.exe";        Flags: ignoreversion
+Source: "{#InstBin}\PCFORGE.exe.config"; DestDir: "{app}"; DestName: "PCFORGE-Instalador.exe.config"; Flags: ignoreversion skipifsourcedoesntexist
 
 [InstallDelete]
-; Versiones anteriores copiaban los scripts sueltos; ahora van embebidos en Instalador.exe.
+; Versiones anteriores copiaban los scripts sueltos y llamaban Instalador.exe al reinstalador.
 Type: filesandordirs; Name: "{app}\Scripts"
+Type: files; Name: "{app}\Instalador.exe"
+Type: files; Name: "{app}\Instalador.exe.config"
 
 [Icons]
 Name: "{group}\{#MyAppName}";                         Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
-Name: "{group}\Configurar / reinstalar base de datos"; Filename: "{app}\Instalador.exe"; WorkingDir: "{app}"
+Name: "{group}\Configurar / reinstalar base de datos"; Filename: "{app}\PCFORGE-Instalador.exe"; WorkingDir: "{app}"
 Name: "{group}\Desinstalar {#MyAppName}";             Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}";                   Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 
@@ -77,7 +79,7 @@ Name: "{autodesktop}\{#MyAppName}";                   Filename: "{app}\{#MyAppEx
 Filename: "{app}\{#MyAppExeName}"; Description: "Abrir {#MyAppName}"; Flags: postinstall nowait skipifsilent
 
 [UninstallDelete]
-; Archivo de conexión que genera Instalador.exe. La base de datos NO se borra.
+; Archivo de conexión que genera PCFORGE-Instalador.exe. La base de datos NO se borra.
 Type: files; Name: "{app}\conexion.config"
 
 [Code]
@@ -134,13 +136,13 @@ begin
     exit;
 
   if WizardSilent then
-    params := '--silent'
+    params := '--silent --desde-setup'
   else
     params := '--desde-setup';
 
   WizardForm.Hide;
   try
-    if not Exec(ExpandConstant('{app}\Instalador.exe'), params, ExpandConstant('{app}'),
+    if not Exec(ExpandConstant('{app}\PCFORGE-Instalador.exe'), params, ExpandConstant('{app}'),
                 SW_SHOW, ewWaitUntilTerminated, resultado) then
       resultado := -1;
   finally

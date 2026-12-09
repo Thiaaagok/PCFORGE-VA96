@@ -86,6 +86,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         {
             _sel = null;
             txtNombre.Clear();
+            txtNombre.ReadOnly = false;
             txtDesc.Clear();
             _componentes = new List<Componente06AV>();
             ActualizarResumen();
@@ -96,6 +97,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             if (!(Grilla.CurrentRow?.DataBoundItem is ModeloEstandar06AV m)) return false;
             _sel = m;
             txtNombre.Text = m.Nombre;
+            txtNombre.ReadOnly = true; // clave natural: no se modifica
             txtDesc.Text = m.Descripcion;
             _componentes = new List<Componente06AV>(m.Componentes ?? new List<Componente06AV>());
             ActualizarResumen();
@@ -106,7 +108,6 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
         {
             var modelo = new ModeloEstandar06AV
             {
-                Id = editando && _sel != null ? _sel.Id : 0,
                 Nombre = txtNombre.Text.Trim(),
                 Descripcion = txtDesc.Text.Trim(),
                 Componentes = _componentes
@@ -124,7 +125,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             }
             if (!Confirmar($"¿Eliminar el modelo '{m.Nombre}'?",
                            GestorIdioma06AV.Instancia.Obtener("eliminar"))) return;
-            try { _bll.Eliminar(m.Id); RecargarGrilla(); }
+            try { _bll.Eliminar(m.Nombre); RecargarGrilla(); }
             catch (Exception ex) { MostrarError(ex.Message); }
         }
 

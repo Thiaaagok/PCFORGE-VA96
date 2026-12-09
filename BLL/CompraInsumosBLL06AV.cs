@@ -56,153 +56,232 @@ namespace BLL
                     $"El usuario '{usuario.Login}' no tiene el permiso '{patente}' requerido para {accion}.");
         }
 
-        public OrdenCompra06AV RegistrarOrdenCompra(List<DetalleComponente06AV> faltantes,
-                                                    DateTime fechaLimite, Usuario06AV repositor)
+        public const decimal PrecioUnitarioMaximo = 99999999.99m;
+
+        /// <summary>
+        /// RFN2: componentes retenidos por una orden ya enviada al proveedor. Clave: código;
+        /// valor: "OC #n". Un pedido de cotización abierto no retiene: el mismo componente
+        /// puede cotizarse con varios proveedores.
+        /// </summary>
+        public Dictionary<string, string> ObtenerBloqueos()
         {
-            ExigirPatente(PatenteEnum06AV.RegistrarOrdenCompra, "registrar una orden de compra");
-
-            if (repositor == null)
-                throw new ValidacionException06AV("repositor",
-                    "Se requiere un usuario autenticado para registrar una orden de compra.");
-
-            if (faltantes == null || faltantes.Count == 0)
-                throw new ValidacionException06AV("faltantes", "La orden debe incluir al menos un componente.");
-            foreach (var d in faltantes)
+            try
             {
-                if (d.Componente == null || string.IsNullOrWhiteSpace(d.Componente.Codigo))
+                var mapa = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (OrdenCompra06AV oc in _mpp.ObtenerOrdenesCompra().Where(o => o.BloqueaComponentes))
+                    foreach (DetalleComponente06AV d in oc.ComponentesFaltantes)
+                        if (d.Componente != null && !mapa.ContainsKey(d.Componente.Codigo))
+                            mapa[d.Componente.Codigo] = "OC #" + oc.NumeroCompra;
+                return mapa;
+            }
+            catch (Exception ex) { throw new AccesoDatosException06AV("No se pudieron obtener los componentes bloqueados.", ex); }
+        }
+
+        /// <summary>Proveedores con un pedido abierto que comparte algún componente con los indicados.</summary>
+        public List<string> ProveedoresConPedidoAbierto(IEnumerable<DetalleComponente06AV> componentes)
+        {
+            var codigos = new HashSet<string>((componentes ?? Enumerable.Empty<DetalleComponente06AV>())
+                .Where(d => d.Componente != null).Select(d => d.Componente.Codigo), StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                return _mpp.ObtenerCotizaciones()
+                           .Where(c => c.Abierto && c.Proveedor != null &&
+                                       c.ComponentesPedidos.Any(d => d.Componente != null && codigos.Contains(d.Componente.Codigo)))
+                           .Select(c => c.Proveedor.Cuit).Distinct().ToList();
+            }
+            catch (Exception ex) { throw new AccesoDatosException06AV("No se pudieron obtener los pedidos de cotización abiertos.", ex); }
+        }
+
+        /// <summary>
+        /// PN2 paso 3: el repositor genera el pedido de cotización a un proveedor con los
+        /// componentes, la cantidad, el precio cotizado y la fecha límite. Nace "Por aprobar".
+        /// </summary>
+        public PedidoCotizacion06AV RegistrarPedidoCotizacion(string cuitProveedor, IList<DetalleComponente06AV> lineas,
+                                                              DateTime fechaLimite, string condiciones,
+                                                              Usuario06AV repositor)
+        {
+            ExigirPatente(PatenteEnum06AV.RegistrarOrdenCompra, "generar un pedido de cotización");
+            if (repositor == null)
+                throw new ValidacionException06AV("repositor", "Se requiere un usuario autenticado para generar un pedido de cotización.");
+            if (fechaLimite.Date < DateTime.Today)
+                throw new ValidacionException06AV("FechaLimite", "La fecha límite no puede ser anterior a hoy.");
+            if (condiciones != null && condiciones.Trim().Length > 500)
+                throw new ValidacionException06AV("Condiciones", "Las condiciones admiten hasta 500 caracteres.");
+            if (lineas == null || lineas.Count == 0)
+                throw new ValidacionException06AV("componentes", "El pedido debe incluir al menos un componente.");
+            foreach (var d in lineas)
+            {
+                if (d?.Componente == null || string.IsNullOrWhiteSpace(d.Componente.Codigo))
                     throw new ValidacionException06AV("componente", "Hay un componente inválido en el detalle.");
                 if (d.Cantidad <= 0)
                     throw new ValidacionException06AV("cantidad", $"La cantidad de '{d.Componente.Codigo}' debe ser mayor a cero.");
             }
-            if (fechaLimite.Date < DateTime.Today)
-                throw new ValidacionException06AV("FechaLimite", "La fecha límite no puede ser anterior a hoy.");
+            List<DetalleComponente06AV> detalle = ArmarLineasCotizacion(lineas, lineas);
 
-            // RFN2: un componente no puede estar en dos órdenes de compra EN CURSO a la vez.
-            // "En curso" = todavía no recibida: se lista de forma EXPLÍCITA por estado
-            // (Pendiente o Enviada), no por negación de Finalizada.
-            var enTramite = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            foreach (var abierta in _mpp.ObtenerOrdenesCompra().Where(o => o.EnCurso))
-                foreach (var d in abierta.ComponentesFaltantes)
-                    if (d.Componente != null && !enTramite.ContainsKey(d.Componente.Codigo))
-                        enTramite[d.Componente.Codigo] = abierta.NumeroCompra;
-
-            var conflictivos = faltantes
-                .Where(d => d.Componente != null && enTramite.ContainsKey(d.Componente.Codigo))
-                .Select(d => $"{d.Componente.Codigo} (OC #{enTramite[d.Componente.Codigo]})")
-                .Distinct()
-                .ToList();
-
-            if (conflictivos.Count > 0)
-                throw new ValidacionException06AV("componente",
-                    "Estos componentes ya están en una orden de compra en curso: " +
-                    string.Join(", ", conflictivos) +
-                    ". Recibí esa orden antes de volver a pedirlos.");
-
-            var oc = new OrdenCompra06AV
-            {
-                ComponentesFaltantes = faltantes,
-                FechaLimite = fechaLimite,
-                RepositorSolicitante = repositor,
-                Estado = EstadoOrdenCompra06AV.Pendiente
-            };
-
-            try { _mpp.AgregarOrdenCompra(oc); }
-            catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo registrar la orden de compra.", ex); }
-
-            AuditoriaPcFactory06AV.Alta($"Orden de compra #{oc.NumeroCompra} ({faltantes.Count} comp.)", ModuloBitacora.Compras);
-            NotificacionesBLL06AV.Publicar(TipoNotificacion06AV.OrdenCompraRegistrada, PatenteEnum06AV.GestionarCompras,
-                NotificacionesBLL06AV.DestinoCompras, oc.NumeroCompra, faltantes.Count);
-            return oc;
-        }
-
-        public const decimal PrecioUnitarioMaximo = 99999999.99m;
-
-        public PedidoCotizacion06AV RegistrarCotizacion(string idOrdenCompra, int idProveedor,
-                                                        IList<DetalleComponente06AV> precios, string condiciones)
-        {
-            ExigirPatente(PatenteEnum06AV.RegistrarOrdenCompra, "registrar una cotización");
-            var oc = BuscarOrden(idOrdenCompra);
-            var proveedor = _proveedores.ObtenerPorId(idProveedor);
+            var proveedor = _proveedores.ObtenerPorCuit(cuitProveedor);
             if (proveedor == null)
-                throw new NoEncontradoException06AV($"No existe el proveedor #{idProveedor}.");
+                throw new NoEncontradoException06AV($"No existe el proveedor con CUIT {cuitProveedor}.");
             if (!proveedor.Activo)
                 throw new ValidacionException06AV("proveedor", $"{proveedor.Nombre} está dado de baja: reactivalo antes de pedirle una cotización.");
-            if (oc.Estado != EstadoOrdenCompra06AV.Pendiente)
-                throw new ValidacionException06AV("estado", $"La orden #{oc.NumeroCompra} ya está adjudicada: no recibe más ofertas.");
-            // Mientras su oferta siga abierta, un proveedor no cotiza dos veces la misma orden.
-            if (_mpp.ObtenerCotizacionesPorOrden(oc.Id).Any(c => c.Proveedor?.Id == idProveedor &&
-                                                                 c.Estado == EstadoCotizacion06AV.PorAprobar))
-                throw new ValidacionException06AV("proveedor", $"{proveedor.Nombre} ya tiene una oferta abierta para esta orden.");
 
-            List<DetalleComponente06AV> lineas = ArmarLineasCotizacion(oc, precios);
+            Dictionary<string, string> bloqueos = ObtenerBloqueos();
+            var enOrden = detalle.Where(d => bloqueos.ContainsKey(d.Componente.Codigo))
+                                 .Select(d => $"{d.Componente.Codigo} ({bloqueos[d.Componente.Codigo]})").ToList();
+            if (enOrden.Count > 0)
+                throw new ValidacionException06AV("componente",
+                    "Estos componentes ya están en una orden de compra en curso: " + string.Join(", ", enOrden) +
+                    ". Recibí esa orden antes de volver a pedirlos.");
+
+            if (ProveedoresConPedidoAbierto(detalle).Contains(cuitProveedor))
+                throw new ValidacionException06AV("proveedor",
+                    $"{proveedor.Nombre} ya tiene un pedido de cotización abierto con alguno de estos componentes.");
 
             var cot = new PedidoCotizacion06AV
             {
-                NumeroCompra = oc.Id,
-                ComponentesPedidos = lineas,
+                ComponentesPedidos = detalle,
                 Proveedor = proveedor,
+                FechaEmision = DateTime.Now,
+                FechaLimite = fechaLimite.Date,
+                RepositorSolicitante = repositor,
                 Estado = EstadoCotizacion06AV.PorAprobar,
-                Costo = lineas.Sum(d => d.Subtotal),
-                Condiciones = condiciones
+                Costo = detalle.Sum(d => d.Subtotal),
+                Condiciones = condiciones?.Trim()
             };
 
-            try { _mpp.AgregarCotizacion(cot); }
-            catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo registrar la cotización.", ex); }
+            try { _mpp.RegistrarCotizacion(cot); }
+            catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo registrar el pedido de cotización.", ex); }
 
-            AuditoriaPcFactory06AV.Alta($"Cotización {cot.Numero} → proveedor {proveedor.Nombre} (OC #{oc.NumeroCompra})", ModuloBitacora.Compras);
+            AuditoriaPcFactory06AV.Alta($"Pedido de cotización {cot.Numero} → proveedor {proveedor.Nombre} ({detalle.Count} comp.)", ModuloBitacora.Compras);
             NotificacionesBLL06AV.Publicar(TipoNotificacion06AV.CotizacionRegistrada, PatenteEnum06AV.AprobarCotizacion,
-                NotificacionesBLL06AV.DestinoCotizaciones, oc.NumeroCompra, proveedor.Nombre, cot.Costo.ToString("C0"));
+                NotificacionesBLL06AV.DestinoCotizaciones, cot.Numero, proveedor.Nombre, cot.Costo.ToString("C0"));
             return cot;
         }
 
+        /// <summary>
+        /// PN2 paso 4: el gerente aprueba el pedido. Un pedido del circuito anterior colgado de
+        /// una orden Pendiente además la adjudica (Enviada) y descarta las demás ofertas.
+        /// </summary>
         public PedidoCotizacion06AV AprobarCotizacion(string numeroCotizacion, Usuario06AV gerente)
         {
-            ExigirPatente(PatenteEnum06AV.AprobarCotizacion, "aprobar una cotización");
+            ExigirPatente(PatenteEnum06AV.AprobarCotizacion, "aprobar un pedido de cotización");
             if (gerente == null)
-                throw new ValidacionException06AV("usuario", "Se requiere un usuario autenticado para aprobar una cotización.");
+                throw new ValidacionException06AV("usuario", "Se requiere un usuario autenticado para aprobar un pedido de cotización.");
             var cot = BuscarCotizacion(numeroCotizacion);
             if (cot.Estado != EstadoCotizacion06AV.PorAprobar)
-                throw new ValidacionException06AV("estado", "Solo se puede aprobar una cotización 'Por aprobar'.");
-            var orden = BuscarOrden(cot.NumeroCompra);
-            if (orden.Estado != EstadoOrdenCompra06AV.Pendiente)
-                throw new ValidacionException06AV("estado", $"La orden #{orden.NumeroCompra} ya no está esperando cotizaciones.");
+                throw new ValidacionException06AV("estado", "Sólo se puede aprobar un pedido 'Por aprobar'.");
+
+            OrdenCompra06AV legado = cot.TieneOrdenCompra ? BuscarOrden(cot.NumeroCompra) : null;
+            if (legado != null && legado.Estado != EstadoOrdenCompra06AV.Pendiente)
+                throw new ValidacionException06AV("estado", $"La orden #{legado.NumeroCompra} ya no está esperando cotizaciones.");
 
             try
             {
                 _mpp.CambiarEstadoCotizacion(numeroCotizacion, EstadoCotizacion06AV.Aprobado, gerente.Dni);
-
-                // Se adjudica a un solo proveedor: el resto de las ofertas abiertas de la
-                // misma orden quedan desaprobadas en el mismo acto, para que no queden
-                // dos cotizaciones vigentes compitiendo por la misma compra.
-                foreach (var otra in _mpp.ObtenerCotizacionesPorOrden(cot.NumeroCompra))
-                    if (otra.Numero != numeroCotizacion && otra.Estado == EstadoCotizacion06AV.PorAprobar)
-                        _mpp.CambiarEstadoCotizacion(otra.Numero, EstadoCotizacion06AV.Desaprobada, gerente.Dni);
-
-                _mpp.CambiarEstadoOrdenCompra(cot.NumeroCompra, EstadoOrdenCompra06AV.Enviada);
+                if (legado != null)
+                {
+                    foreach (var otra in _mpp.ObtenerCotizacionesPorOrden(legado.Id))
+                        if (otra.Numero != numeroCotizacion && otra.Estado == EstadoCotizacion06AV.PorAprobar)
+                            _mpp.CambiarEstadoCotizacion(otra.Numero, EstadoCotizacion06AV.Desaprobada, gerente.Dni);
+                    _mpp.CambiarEstadoOrdenCompra(legado.Id, EstadoOrdenCompra06AV.Enviada);
+                }
             }
-            catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo aprobar la cotización.", ex); }
+            catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo aprobar el pedido de cotización.", ex); }
 
-            AuditoriaPcFactory06AV.Modificacion($"Cotización {numeroCotizacion} aprobada por {gerente.Login}", ModuloBitacora.Compras);
-            NotificacionesBLL06AV.Publicar(TipoNotificacion06AV.CotizacionAprobada, PatenteEnum06AV.RegistrarOrdenCompra,
-                NotificacionesBLL06AV.DestinoCompras, orden.NumeroCompra, cot.Proveedor?.Nombre ?? "—");
+            AuditoriaPcFactory06AV.Modificacion($"Pedido de cotización {numeroCotizacion} aprobado por {gerente.Login}", ModuloBitacora.Compras);
+            NotificacionesBLL06AV.Publicar(TipoNotificacion06AV.CotizacionAprobada, PatenteEnum06AV.AprobarCotizacion,
+                NotificacionesBLL06AV.DestinoCotizaciones, numeroCotizacion, cot.Proveedor?.Nombre ?? "—");
             cot.Estado = EstadoCotizacion06AV.Aprobado;
             cot.GerenteAprobador = gerente;
             return cot;
         }
 
+        /// <summary>
+        /// PN2 paso 5: con el pedido aprobado, el gerente registra la orden de compra y la envía
+        /// al proveedor. Proveedor, componentes, cantidades y repositor salen del pedido.
+        /// Los demás pedidos abiertos con alguno de esos componentes quedan desaprobados.
+        /// </summary>
+        public OrdenCompra06AV RegistrarOrdenCompra(string numeroCotizacion, DateTime fechaLimite, Usuario06AV gerente)
+        {
+            ExigirPatente(PatenteEnum06AV.AprobarCotizacion, "registrar una orden de compra");
+            if (gerente == null)
+                throw new ValidacionException06AV("usuario", "Se requiere un usuario autenticado para registrar una orden de compra.");
+            if (fechaLimite.Date < DateTime.Today)
+                throw new ValidacionException06AV("FechaLimite", "La fecha límite no puede ser anterior a hoy.");
+
+            var cot = BuscarCotizacion(numeroCotizacion);
+            if (cot.Estado != EstadoCotizacion06AV.Aprobado)
+                throw new ValidacionException06AV("estado", "Sólo un pedido de cotización aprobado genera la orden de compra.");
+            if (cot.TieneOrdenCompra)
+                throw new ValidacionException06AV("estado", $"El pedido {cot.Numero} ya tiene su orden de compra.");
+            if (cot.ComponentesPedidos == null || cot.ComponentesPedidos.Count == 0)
+                throw new ValidacionException06AV("componentes", $"El pedido {cot.Numero} no tiene componentes.");
+
+            Dictionary<string, string> bloqueos = ObtenerBloqueos();
+            var enOrden = cot.ComponentesPedidos.Where(d => d.Componente != null && bloqueos.ContainsKey(d.Componente.Codigo))
+                             .Select(d => $"{d.Componente.Codigo} ({bloqueos[d.Componente.Codigo]})").ToList();
+            if (enOrden.Count > 0)
+                throw new ValidacionException06AV("componente",
+                    "RFN2: estos componentes ya están en una orden de compra en curso: " + string.Join(", ", enOrden) + ".");
+
+            var oc = new OrdenCompra06AV
+            {
+                Proveedor = cot.Proveedor,
+                ComponentesFaltantes = cot.ComponentesPedidos
+                    .Select(d => new DetalleComponente06AV { Componente = d.Componente, Cantidad = d.Cantidad }).ToList(),
+                FechaLimite = fechaLimite.Date,
+                RepositorSolicitante = cot.RepositorSolicitante,
+                Estado = EstadoOrdenCompra06AV.Enviada
+            };
+
+            try { _mpp.RegistrarOrdenDesdeCotizacion(oc, cot.Numero); }
+            catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo registrar la orden de compra.", ex); }
+
+            var codigos = new HashSet<string>(oc.ComponentesFaltantes.Select(d => d.Componente.Codigo), StringComparer.OrdinalIgnoreCase);
+            var descartados = new List<string>();
+            try
+            {
+                foreach (var otro in _mpp.ObtenerCotizaciones())
+                    if (otro.Numero != cot.Numero && otro.Abierto && !otro.TieneOrdenCompra &&
+                        otro.ComponentesPedidos.Any(d => d.Componente != null && codigos.Contains(d.Componente.Codigo)))
+                    {
+                        _mpp.CambiarEstadoCotizacion(otro.Numero, EstadoCotizacion06AV.Desaprobada, gerente.Dni);
+                        descartados.Add(otro.Numero);
+                    }
+            }
+            catch (Exception ex) { throw new AccesoDatosException06AV("La orden se registró, pero no se pudieron cerrar los demás pedidos abiertos.", ex); }
+
+            AuditoriaPcFactory06AV.Alta(
+                $"Orden de compra #{oc.NumeroCompra} desde el pedido {cot.Numero} → {cot.Proveedor?.Nombre} ({oc.ComponentesFaltantes.Count} comp.)" +
+                (descartados.Count > 0 ? "; desaprobados: " + string.Join(", ", descartados) : ""),
+                ModuloBitacora.Compras);
+            NotificacionesBLL06AV.Publicar(TipoNotificacion06AV.OrdenCompraRegistrada, PatenteEnum06AV.GestionarCompras,
+                NotificacionesBLL06AV.DestinoCompras, oc.NumeroCompra, oc.ComponentesFaltantes.Count);
+            cot.NumeroCompra = oc.Id;
+            return oc;
+        }
+
+        /// <summary>Fecha límite propuesta para la orden: la del pedido, o el mismo plazo contado desde hoy si ya pasó.</summary>
+        public static DateTime FechaLimiteSugerida(PedidoCotizacion06AV cot)
+        {
+            if (cot == null) return DateTime.Today.AddDays(7);
+            if (cot.FechaLimite.Date >= DateTime.Today) return cot.FechaLimite.Date;
+            int plazo = Math.Max(1, (cot.FechaLimite.Date - cot.FechaEmision.Date).Days);
+            return DateTime.Today.AddDays(plazo);
+        }
+
         public void DesaprobarCotizacion(string numeroCotizacion, Usuario06AV gerente)
         {
-            ExigirPatente(PatenteEnum06AV.AprobarCotizacion, "desaprobar una cotización");
+            ExigirPatente(PatenteEnum06AV.AprobarCotizacion, "desaprobar un pedido de cotización");
             if (gerente == null)
-                throw new ValidacionException06AV("usuario", "Se requiere un usuario autenticado para desaprobar una cotización.");
+                throw new ValidacionException06AV("usuario", "Se requiere un usuario autenticado para desaprobar un pedido de cotización.");
             var cot = BuscarCotizacion(numeroCotizacion);
             if (cot.Estado != EstadoCotizacion06AV.PorAprobar)
-                throw new ValidacionException06AV("estado", "Solo se puede desaprobar una cotización 'Por aprobar'.");
+                throw new ValidacionException06AV("estado", "Sólo se puede desaprobar un pedido 'Por aprobar'.");
 
             try { _mpp.CambiarEstadoCotizacion(numeroCotizacion, EstadoCotizacion06AV.Desaprobada, gerente.Dni); }
-            catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo desaprobar la cotización.", ex); }
+            catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo desaprobar el pedido de cotización.", ex); }
 
-            AuditoriaPcFactory06AV.Modificacion($"Cotización {numeroCotizacion} desaprobada por {gerente.Login}", ModuloBitacora.Compras);
+            AuditoriaPcFactory06AV.Modificacion($"Pedido de cotización {numeroCotizacion} desaprobado por {gerente.Login}", ModuloBitacora.Compras);
             NotificacionesBLL06AV.Publicar(TipoNotificacion06AV.CotizacionRechazada, PatenteEnum06AV.RegistrarOrdenCompra,
                 NotificacionesBLL06AV.DestinoCompras, numeroCotizacion, cot.Proveedor?.Nombre ?? "—");
         }
@@ -510,10 +589,11 @@ namespace BLL
             return oc;
         }
 
-        public static List<DetalleComponente06AV> ArmarLineasCotizacion(OrdenCompra06AV oc, IList<DetalleComponente06AV> precios)
+        public static List<DetalleComponente06AV> ArmarLineasCotizacion(IList<DetalleComponente06AV> pedido, IList<DetalleComponente06AV> precios)
         {
             if (precios == null || precios.Count == 0)
-                throw new ValidacionException06AV("precios", "Cargá el precio unitario de cada componente de la orden.");
+                throw new ValidacionException06AV("precios", "Cargá el precio unitario de cada componente del pedido.");
+            pedido = pedido ?? new List<DetalleComponente06AV>();
 
             var porCodigo = new Dictionary<string, DetalleComponente06AV>(StringComparer.OrdinalIgnoreCase);
             foreach (DetalleComponente06AV p in precios)
@@ -523,13 +603,13 @@ namespace BLL
                     throw new ValidacionException06AV("precios", "Hay un precio sin componente.");
                 if (porCodigo.ContainsKey(codigo))
                     throw new ValidacionException06AV("precios", $"El componente '{codigo}' tiene dos precios.");
-                if (!oc.ComponentesFaltantes.Any(d => string.Equals(d.Componente?.Codigo, codigo, StringComparison.OrdinalIgnoreCase)))
-                    throw new ValidacionException06AV("precios", $"El componente '{codigo}' no está en la orden #{oc.NumeroCompra}.");
+                if (!pedido.Any(d => string.Equals(d.Componente?.Codigo, codigo, StringComparison.OrdinalIgnoreCase)))
+                    throw new ValidacionException06AV("precios", $"El componente '{codigo}' no está en el pedido.");
                 porCodigo[codigo] = p;
             }
 
             var lineas = new List<DetalleComponente06AV>();
-            foreach (DetalleComponente06AV item in oc.ComponentesFaltantes)
+            foreach (DetalleComponente06AV item in pedido)
             {
                 string nombre = item.Componente?.Descripcion ?? item.Componente?.Codigo;
                 if (!porCodigo.TryGetValue(item.Componente.Codigo, out DetalleComponente06AV precio))

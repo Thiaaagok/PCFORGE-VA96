@@ -36,28 +36,28 @@
 
 -- ── 1) Columna + FK + índice ─────────────────────────────────
 IF NOT EXISTS (SELECT 1 FROM sys.columns
-               WHERE object_id = OBJECT_ID('Computadoras') AND name = 'IdModeloOrigen')
+               WHERE object_id = OBJECT_ID('Computadoras') AND name = 'NombreModelo')
 BEGIN
-    ALTER TABLE Computadoras ADD IdModeloOrigen INT NULL;
-    PRINT '   Columna Computadoras.IdModeloOrigen agregada.';
+    ALTER TABLE Computadoras ADD NombreModelo NVARCHAR(150) NULL;
+    PRINT '   Columna Computadoras.NombreModelo agregada.';
 END
 ELSE
-    PRINT '   La columna Computadoras.IdModeloOrigen ya existía.';
+    PRINT '   La columna Computadoras.NombreModelo ya existía.';
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_Computadora_ModeloOrigen')
 BEGIN
     ALTER TABLE Computadoras
         ADD CONSTRAINT FK_Computadora_ModeloOrigen
-        FOREIGN KEY (IdModeloOrigen) REFERENCES ModelosEstandar(Id)
+        FOREIGN KEY (NombreModelo) REFERENCES ModelosEstandar(Nombre)
         ON DELETE SET NULL;
-    PRINT '   FK Computadoras.IdModeloOrigen -> ModelosEstandar.Id creada.';
+    PRINT '   FK Computadoras.NombreModelo -> ModelosEstandar.Nombre creada.';
 END
 GO
 
 -- Para contar ventas por modelo sin recorrer toda la tabla.
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Computadoras_ModeloOrigen')
-    CREATE INDEX IX_Computadoras_ModeloOrigen ON Computadoras (IdModeloOrigen);
+    CREATE INDEX IX_Computadoras_ModeloOrigen ON Computadoras (NombreModelo);
 GO
 
 -- ── 2) Completar las computadoras existentes ─────────────────
@@ -65,60 +65,62 @@ GO
 -- exactamente UN modelo: si hubiera dos modelos con el mismo nombre no se
 -- adivina cuál fue, y la fila queda en NULL.
 UPDATE c
-SET    c.IdModeloOrigen = m.Id
+SET    c.NombreModelo = m.Nombre
 FROM   Computadoras c
        JOIN ModelosEstandar m ON m.Nombre = c.Nombre
 WHERE  c.TipoConfiguracion = 0
-  AND  c.IdModeloOrigen IS NULL
+  AND  c.NombreModelo IS NULL
   AND  (SELECT COUNT(*) FROM ModelosEstandar m2 WHERE m2.Nombre = c.Nombre) = 1;
 
 PRINT '   Computadoras existentes vinculadas a su modelo: ' + CAST(@@ROWCOUNT AS VARCHAR(10));
 GO
 
 -- ── 3) Procedimientos ────────────────────────────────────────
--- @IdModeloOrigen es opcional (DEFAULT NULL): un llamado con los tres
+-- @NombreModelo es opcional (DEFAULT NULL): un llamado con los tres
 -- parámetros de antes sigue funcionando y registra un equipo sin modelo.
 CREATE OR ALTER PROCEDURE sp_Computadoras_Agregar
     @Nombre            NVARCHAR(150),
     @TipoConfiguracion INT,
     @PrecioTotal       DECIMAL(12,2),
-    @IdModeloOrigen    INT = NULL
+    @NombreModelo      NVARCHAR(150) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO Computadoras (Nombre, TipoConfiguracion, PrecioTotal, IdModeloOrigen)
-    VALUES (@Nombre, @TipoConfiguracion, @PrecioTotal, @IdModeloOrigen);
-    SELECT CAST(SCOPE_IDENTITY() AS INT) AS NuevoId;
+    DECLARE @Nro INT = NEXT VALUE FOR Seq_NumeroComputadora;
+    DECLARE @Codigo NVARCHAR(20) = N'PC-' + RIGHT(N'000000' + CAST(@Nro AS NVARCHAR(10)), 6);
+    INSERT INTO Computadoras (Codigo, Nombre, TipoConfiguracion, PrecioTotal, NombreModelo)
+    VALUES (@Codigo, @Nombre, @TipoConfiguracion, @PrecioTotal, @NombreModelo);
+    SELECT @Codigo AS NuevoCodigo;
 END
 GO
 
-CREATE OR ALTER PROCEDURE sp_Computadoras_ObtenerPorId
-    @Id INT
+CREATE OR ALTER PROCEDURE sp_Computadoras_ObtenerPorCodigo
+    @Codigo NVARCHAR(20)
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT  c.Id, c.Nombre, c.TipoConfiguracion, c.PrecioTotal,
-            c.IdModeloOrigen,
+    SELECT  c.Codigo, c.Nombre, c.TipoConfiguracion, c.PrecioTotal,
+            c.NombreModelo,
             m.Nombre       AS ModeloNombre,
             m.Descripcion  AS ModeloDescripcion
     FROM    Computadoras c
-            LEFT JOIN ModelosEstandar m ON m.Id = c.IdModeloOrigen
-    WHERE   c.Id = @Id;
+            LEFT JOIN ModelosEstandar m ON m.Nombre = c.NombreModelo
+    WHERE   c.Codigo = @Codigo;
 END
 GO
 
 -- ── Verificación ─────────────────────────────────────────────
 -- Una fila por computadora: de qué modelo salió, o "(a medida)".
-SELECT  c.Id,
+SELECT  c.Codigo,
         c.Nombre,
         CASE c.TipoConfiguracion WHEN 0 THEN 'Estandar' ELSE 'Configurable' END AS Tipo,
         ISNULL(m.Nombre, '(a medida)') AS ModeloOrigen
 FROM    Computadoras c
-        LEFT JOIN ModelosEstandar m ON m.Id = c.IdModeloOrigen
-ORDER BY c.Id;
+        LEFT JOIN ModelosEstandar m ON m.Nombre = c.NombreModelo
+ORDER BY c.Codigo;
 GO
 
-PRINT '>>> 35: Computadoras.IdModeloOrigen listo.';
+PRINT '>>> 35: Computadoras.NombreModelo listo.';
 PRINT '    Recordá: en el próximo ingreso, recalcular el dígito verificador';
 PRINT '    (usuario con patente RepararIntegridad > "Recalcular dígito verificador").';
 GO

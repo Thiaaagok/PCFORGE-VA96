@@ -46,8 +46,8 @@ namespace MPP
             return t.Rows.Count == 0 ? null : MapearOrden(t.Rows[0]);
         }
 
-        public void Planificar(int numero, int idLinea, DateTime fechaInicio, string responsable) =>
-            _dal.PlanificarOrden(numero, idLinea, fechaInicio, responsable);
+        public void Planificar(int numero, string nombreLinea, DateTime fechaInicio, string responsable) =>
+            _dal.PlanificarOrden(numero, nombreLinea, fechaInicio, responsable);
 
         public void Desplanificar(int numero) => _dal.DesplanificarOrden(numero);
 
@@ -77,8 +77,8 @@ namespace MPP
                 NumeroSerie = row["NumeroSerie"] == DBNull.Value ? "" : row["NumeroSerie"].ToString()
             };
 
-            if (row["IdLinea"] != DBNull.Value)
-                orden.LineaEnsamblaje = _lineas.ObtenerPorId(Convert.ToInt32(row["IdLinea"]));
+            if (row["NombreLinea"] != DBNull.Value)
+                orden.LineaEnsamblaje = _lineas.ObtenerPorNombre(row["NombreLinea"].ToString());
 
             if (row["FechaInicioPrevista"] != DBNull.Value)
                 orden.FechaInicioPrevista = Convert.ToDateTime(row["FechaInicioPrevista"]);

@@ -124,16 +124,7 @@ CREATE OR ALTER PROCEDURE sp_Proveedores_ObtenerTodos
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT Id, Nombre, Cuit, Email, Telefono, Direccion, Activo FROM Proveedores ORDER BY Nombre;
-END
-GO
-
-CREATE OR ALTER PROCEDURE sp_Proveedores_ObtenerPorId
-    @Id INT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SELECT Id, Nombre, Cuit, Email, Telefono, Direccion, Activo FROM Proveedores WHERE Id = @Id;
+    SELECT Nombre, Cuit, Email, Telefono, Direccion, Activo FROM Proveedores ORDER BY Nombre;
 END
 GO
 
@@ -142,7 +133,7 @@ CREATE OR ALTER PROCEDURE sp_Proveedores_ObtenerPorCuit
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT Id, Nombre, Cuit, Email, Telefono, Direccion, Activo FROM Proveedores WHERE Cuit = @Cuit;
+    SELECT Nombre, Cuit, Email, Telefono, Direccion, Activo FROM Proveedores WHERE Cuit = @Cuit;
 END
 GO
 
@@ -152,22 +143,21 @@ CREATE OR ALTER PROCEDURE sp_Proveedores_Agregar
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO Proveedores (Nombre, Cuit, Email, Telefono, Direccion, Activo)
-    VALUES (@Nombre, @Cuit, @Email, @Telefono, @Direccion, ISNULL(@Activo, 1));
-    SELECT CAST(SCOPE_IDENTITY() AS INT) AS NuevoId;
+    INSERT INTO Proveedores (Cuit, Nombre, Email, Telefono, Direccion, Activo)
+    VALUES (@Cuit, @Nombre, @Email, @Telefono, @Direccion, ISNULL(@Activo, 1));
 END
 GO
 
 CREATE OR ALTER PROCEDURE sp_Proveedores_Modificar
-    @Id INT, @Nombre NVARCHAR(150), @Cuit NVARCHAR(20), @Email NVARCHAR(150),
+    @Cuit NVARCHAR(20), @Nombre NVARCHAR(150), @Email NVARCHAR(150),
     @Telefono NVARCHAR(50), @Direccion NVARCHAR(200), @Activo BIT = 1
 AS
 BEGIN
     SET NOCOUNT ON;
     UPDATE Proveedores
-    SET Nombre = @Nombre, Cuit = @Cuit, Email = @Email,
+    SET Nombre = @Nombre, Email = @Email,
         Telefono = @Telefono, Direccion = @Direccion, Activo = ISNULL(@Activo, 1)
-    WHERE Id = @Id;
+    WHERE Cuit = @Cuit;
 END
 GO
 
@@ -175,17 +165,17 @@ GO
 --  no perder el historial de compras. Devuelve 'E' si se eliminó o 'B' si
 --  quedó dado de baja.
 CREATE OR ALTER PROCEDURE sp_Proveedores_Eliminar
-    @Id INT
+    @Cuit NVARCHAR(20)
 AS
 BEGIN
     SET NOCOUNT ON;
-    IF EXISTS (SELECT 1 FROM PedidosCotizacion WHERE IdProveedor = @Id)
+    IF EXISTS (SELECT 1 FROM PedidosCotizacion WHERE CuitProveedor = @Cuit)
     BEGIN
-        UPDATE Proveedores SET Activo = 0 WHERE Id = @Id;
+        UPDATE Proveedores SET Activo = 0 WHERE Cuit = @Cuit;
         SELECT 'B' AS Resultado;
         RETURN;
     END
-    DELETE FROM Proveedores WHERE Id = @Id;
+    DELETE FROM Proveedores WHERE Cuit = @Cuit;
     SELECT 'E' AS Resultado;
 END
 GO
@@ -195,15 +185,15 @@ CREATE OR ALTER PROCEDURE sp_ReporteProveedores
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT p.Id, p.Nombre, p.Cuit, p.Email, p.Telefono, p.Direccion, p.Activo,
-           (SELECT COUNT(*) FROM PedidosCotizacion c WHERE c.IdProveedor = p.Id)                       AS Cotizaciones,
+    SELECT p.Nombre, p.Cuit, p.Email, p.Telefono, p.Direccion, p.Activo,
+           (SELECT COUNT(*) FROM PedidosCotizacion c WHERE c.CuitProveedor = p.Cuit)                       AS Cotizaciones,
            (SELECT COUNT(DISTINCT c.IdOrdenCompra) FROM PedidosCotizacion c
-             WHERE c.IdProveedor = p.Id AND c.Estado = 1)                                               AS OrdenesCompra,
+             WHERE c.CuitProveedor = p.Cuit AND c.Estado = 1)                                               AS OrdenesCompra,
            (SELECT ISNULL(SUM(ISNULL(f.TotalFacturado, f.Total)), 0)
               FROM FacturaCompra f
              WHERE f.IdOrdenCompra IN (SELECT c.IdOrdenCompra FROM PedidosCotizacion c
-                                        WHERE c.IdProveedor = p.Id AND c.Estado = 1))                   AS TotalComprado,
-           (SELECT MAX(c.FechaEmision) FROM PedidosCotizacion c WHERE c.IdProveedor = p.Id AND c.Estado = 1) AS UltimaCompra
+                                        WHERE c.CuitProveedor = p.Cuit AND c.Estado = 1))                   AS TotalComprado,
+           (SELECT MAX(c.FechaEmision) FROM PedidosCotizacion c WHERE c.CuitProveedor = p.Cuit AND c.Estado = 1) AS UltimaCompra
     FROM   Proveedores p
     ORDER  BY p.Nombre;
 END
@@ -214,7 +204,7 @@ CREATE OR ALTER PROCEDURE sp_ReporteProveedores_Tipos
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT DISTINCT c.IdProveedor, comp.Tipo
+    SELECT DISTINCT c.CuitProveedor, comp.Tipo
     FROM   PedidosCotizacion c
            JOIN OrdenCompraDetalle d ON d.IdOrdenCompra = c.IdOrdenCompra
            JOIN Componentes comp     ON comp.Codigo     = d.CodigoComponente;

@@ -139,17 +139,17 @@ namespace BLL
         {
             if (version == null)
                 throw new ValidacionException06AV("version", "Seleccioná una versión del histórico.");
-            if (version.IdHistorico <= 0)
-                throw new ValidacionException06AV("IdHistorico", "La versión histórica seleccionada no es válida.");
+            if (string.IsNullOrWhiteSpace(version.CodigoComponente))
+                throw new ValidacionException06AV("CodigoComponente", "La versión histórica seleccionada no es válida.");
             if (version.Activo)
                 throw new ValidacionException06AV("Act", "Esa versión ya es la vigente del componente.");
 
-            try { _mpp.ActivarHistorico(version.IdHistorico); }
+            try { _mpp.ActivarHistorico(version); }
             catch (PcFactoryException06AV) { throw; }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo restaurar la versión histórica.", ex); }
 
             AuditoriaPcFactory06AV.Modificacion(
-                $"Componente: {version.CodigoComponente} (restaurado del histórico #{version.IdHistorico})",
+                $"Componente: {version.CodigoComponente} (restaurado del histórico {version.FechaHora:dd/MM/yyyy HH:mm:ss})",
                 ModuloBitacora.Componentes);
         }
 

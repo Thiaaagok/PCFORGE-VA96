@@ -20,20 +20,29 @@ SET NOCOUNT ON;
 GO
 
 -- ── Limpieza del modelo viejo basado en Insumos ──────────────
-IF OBJECT_ID('FacturaCompraDetalle','U')    IS NOT NULL DROP TABLE FacturaCompraDetalle;
-IF OBJECT_ID('FacturaCompra','U')           IS NOT NULL DROP TABLE FacturaCompra;
-IF OBJECT_ID('PedidoCotizacionDetalle','U') IS NOT NULL DROP TABLE PedidoCotizacionDetalle;
-IF OBJECT_ID('PedidosCotizacion','U')       IS NOT NULL DROP TABLE PedidosCotizacion;
-IF OBJECT_ID('OrdenCompraDetalle','U')      IS NOT NULL DROP TABLE OrdenCompraDetalle;
-IF OBJECT_ID('OrdenesCompra','U')           IS NOT NULL DROP TABLE OrdenesCompra;
-IF OBJECT_ID('Seq_NumeroCompra','SO')       IS NOT NULL DROP SEQUENCE Seq_NumeroCompra;
+-- Sólo si la base todavía tiene ese modelo (OrdenCompraDetalle sin
+-- CodigoComponente). Sobre una base ya migrada no se borra nada: el modo
+-- "Reparar" del instalador vuelve a correr este script.
+IF OBJECT_ID('OrdenCompraDetalle','U') IS NOT NULL
+   AND COL_LENGTH('OrdenCompraDetalle','CodigoComponente') IS NULL
+BEGIN
+    IF OBJECT_ID('FacturaCompraDetalle','U')    IS NOT NULL DROP TABLE FacturaCompraDetalle;
+    IF OBJECT_ID('FacturaCompra','U')           IS NOT NULL DROP TABLE FacturaCompra;
+    IF OBJECT_ID('PedidoCotizacionDetalle','U') IS NOT NULL DROP TABLE PedidoCotizacionDetalle;
+    IF OBJECT_ID('PedidosCotizacion','U')       IS NOT NULL DROP TABLE PedidosCotizacion;
+    IF OBJECT_ID('OrdenCompraDetalle','U')      IS NOT NULL DROP TABLE OrdenCompraDetalle;
+    IF OBJECT_ID('OrdenesCompra','U')           IS NOT NULL DROP TABLE OrdenesCompra;
+    IF OBJECT_ID('Seq_NumeroCompra','SO')       IS NOT NULL DROP SEQUENCE Seq_NumeroCompra;
+END
 GO
 
 -- Secuencia del número de compra visible al usuario
-CREATE SEQUENCE Seq_NumeroCompra AS INT START WITH 1 INCREMENT BY 1;
+IF OBJECT_ID('Seq_NumeroCompra','SO') IS NULL
+    CREATE SEQUENCE Seq_NumeroCompra AS INT START WITH 1 INCREMENT BY 1;
 GO
 
 -- ── 6) OrdenesCompra (PK string Id + NumeroCompra correlativo) ───────────────
+IF OBJECT_ID('OrdenesCompra','U') IS NULL
 CREATE TABLE OrdenesCompra (
     Id           NVARCHAR(30) NOT NULL PRIMARY KEY,   -- "OC-2026-0001"
     NumeroCompra INT          NOT NULL CONSTRAINT DF_OC_Num DEFAULT (NEXT VALUE FOR Seq_NumeroCompra),
@@ -46,6 +55,7 @@ CREATE TABLE OrdenesCompra (
 );
 GO
 
+IF OBJECT_ID('OrdenCompraDetalle','U') IS NULL
 CREATE TABLE OrdenCompraDetalle (
     IdOrdenCompra    NVARCHAR(30) NOT NULL,
     CodigoComponente NVARCHAR(50) NOT NULL,
@@ -57,22 +67,24 @@ CREATE TABLE OrdenCompraDetalle (
 GO
 
 -- ── 7) PedidosCotizacion (FK a OC por Id, 1..N por orden, + gerente aprobador) ─
+IF OBJECT_ID('PedidosCotizacion','U') IS NULL
 CREATE TABLE PedidosCotizacion (
     Numero              NVARCHAR(30)  NOT NULL PRIMARY KEY,   -- "CO-2026-0001"
     IdOrdenCompra       NVARCHAR(30)  NOT NULL,               -- FK OrdenesCompra
-    IdProveedor         INT           NOT NULL,               -- FK Proveedores
+    CuitProveedor         NVARCHAR(20)           NOT NULL,               -- FK Proveedores
     Estado              INT           NOT NULL CONSTRAINT DF_CO_Estado DEFAULT (0),  -- EstadoCotizacion06AV
     Costo               DECIMAL(18,2) NOT NULL CONSTRAINT DF_CO_Costo DEFAULT (0),
     Condiciones         NVARCHAR(500) NULL,
     FechaEmision        DATETIME      NOT NULL CONSTRAINT DF_CO_Fecha DEFAULT (GETDATE()),
     DniGerenteAprobador NVARCHAR(20)  NULL,                   -- FK Usuarios (null hasta aprobar/desaprobar)
     CONSTRAINT FK_CO_OC        FOREIGN KEY (IdOrdenCompra)       REFERENCES OrdenesCompra(Id),
-    CONSTRAINT FK_CO_Proveedor FOREIGN KEY (IdProveedor)        REFERENCES Proveedores(Id),
+    CONSTRAINT FK_CO_Proveedor FOREIGN KEY (CuitProveedor)        REFERENCES Proveedores(Cuit),
     CONSTRAINT FK_CO_Gerente   FOREIGN KEY (DniGerenteAprobador) REFERENCES Usuarios(Dni)
 );
 GO
 
 -- ── 8) FacturaCompra (recepción de mercadería) + detalle ─────────────────────
+IF OBJECT_ID('FacturaCompra','U') IS NULL
 CREATE TABLE FacturaCompra (
     NumeroFactura NVARCHAR(30)  NOT NULL PRIMARY KEY,   -- "FC-2026-0001"
     IdOrdenCompra NVARCHAR(30)  NOT NULL,               -- FK OrdenesCompra
@@ -84,6 +96,7 @@ CREATE TABLE FacturaCompra (
 );
 GO
 
+IF OBJECT_ID('FacturaCompraDetalle','U') IS NULL
 CREATE TABLE FacturaCompraDetalle (
     NumeroFactura    NVARCHAR(30) NOT NULL,
     CodigoComponente NVARCHAR(50) NOT NULL,
@@ -141,11 +154,11 @@ END
 GO
 
 CREATE OR ALTER PROCEDURE sp_Cotizacion_Agregar
-    @Numero NVARCHAR(30), @IdOrdenCompra NVARCHAR(30), @IdProveedor INT,
+    @Numero NVARCHAR(30), @IdOrdenCompra NVARCHAR(30), @CuitProveedor NVARCHAR(20),
     @Costo DECIMAL(18,2), @Condiciones NVARCHAR(500) AS
 BEGIN SET NOCOUNT ON;
-    INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones)
-    VALUES (@Numero, @IdOrdenCompra, @IdProveedor, 0 /*PorAprobar*/, @Costo, @Condiciones);
+    INSERT INTO PedidosCotizacion (Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones)
+    VALUES (@Numero, @IdOrdenCompra, @CuitProveedor, 0 /*PorAprobar*/, @Costo, @Condiciones);
 END
 GO
 
@@ -158,14 +171,14 @@ GO
 
 CREATE OR ALTER PROCEDURE sp_Cotizacion_ObtenerPorOrden @IdOrdenCompra NVARCHAR(30) AS
 BEGIN SET NOCOUNT ON;
-    SELECT Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador
+    SELECT Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador
     FROM PedidosCotizacion WHERE IdOrdenCompra=@IdOrdenCompra ORDER BY FechaEmision DESC;
 END
 GO
 
 CREATE OR ALTER PROCEDURE sp_Cotizacion_ObtenerTodas AS
 BEGIN SET NOCOUNT ON;
-    SELECT Numero, IdOrdenCompra, IdProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador
+    SELECT Numero, IdOrdenCompra, CuitProveedor, Estado, Costo, Condiciones, FechaEmision, DniGerenteAprobador
     FROM PedidosCotizacion ORDER BY FechaEmision DESC;
 END
 GO
