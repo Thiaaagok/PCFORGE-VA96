@@ -19,12 +19,12 @@ namespace MPP
         private readonly UsuariosMPP06AV _usuarios = new UsuariosMPP06AV();
         private readonly GeneradorCodigo06AV _gen = new GeneradorCodigo06AV();
 
-        public void RegistrarOrdenDesdeCotizacion(OrdenCompra06AV oc, string numeroCotizacion)
+        public void AgregarOrdenCompra(OrdenCompra06AV oc, string numeroCotizacion)
         {
             if (string.IsNullOrEmpty(oc.Id)) oc.Id = _gen.Generar("OC");
             try
             {
-                oc.NumeroCompra = _dal.RegistrarOrdenDesdeCotizacion(oc.Id, numeroCotizacion, oc.FechaLimite);
+                oc.NumeroCompra = _dal.AgregarOrdenCompra(oc.Id, numeroCotizacion, oc.FechaLimite);
             }
             catch (SqlException ex) when (ex.Number == SpInexistente)
             {
@@ -91,7 +91,7 @@ namespace MPP
             return lista;
         }
 
-        public void RegistrarCotizacion(PedidoCotizacion06AV cot)
+        public void AgregarCotizacion(PedidoCotizacion06AV cot)
         {
             if (string.IsNullOrEmpty(cot.Numero)) cot.Numero = _gen.Generar("CO");
 
@@ -103,7 +103,7 @@ namespace MPP
 
             try
             {
-                _dal.RegistrarCotizacion(cot.Numero, cot.Proveedor.Id, cot.FechaLimite, cot.RepositorSolicitante?.Dni,
+                _dal.AgregarCotizacion(cot.Numero, cot.Proveedor.Id, cot.FechaLimite, cot.RepositorSolicitante?.Dni,
                                          cot.Condiciones, xml.ToString(SaveOptions.DisableFormatting));
             }
             catch (SqlException ex) when (ex.Number == SpInexistente)

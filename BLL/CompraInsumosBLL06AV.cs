@@ -96,9 +96,9 @@ namespace BLL
         /// PN2 paso 3: el repositor genera el pedido de cotización a un proveedor con los
         /// componentes, la cantidad, el precio cotizado y la fecha límite. Nace "Por aprobar".
         /// </summary>
-        public PedidoCotizacion06AV RegistrarPedidoCotizacion(int idProveedor, IList<DetalleComponente06AV> lineas,
-                                                              DateTime fechaLimite, string condiciones,
-                                                              Usuario06AV repositor)
+        public PedidoCotizacion06AV RegistrarCotizacion(int idProveedor, IList<DetalleComponente06AV> lineas,
+                                                      DateTime fechaLimite, string condiciones,
+                                                      Usuario06AV repositor)
         {
             ExigirPatente(PatenteEnum06AV.RegistrarOrdenCompra, "generar un pedido de cotización");
             if (repositor == null)
@@ -148,7 +148,7 @@ namespace BLL
                 Condiciones = condiciones?.Trim()
             };
 
-            try { _mpp.RegistrarCotizacion(cot); }
+            try { _mpp.AgregarCotizacion(cot); }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo registrar el pedido de cotización.", ex); }
 
             AuditoriaPcFactory06AV.Alta($"Pedido de cotización {cot.Numero} → proveedor {proveedor.Nombre} ({detalle.Count} comp.)", ModuloBitacora.Compras);
@@ -161,7 +161,7 @@ namespace BLL
         /// PN2 paso 4: el gerente aprueba el pedido. Un pedido del circuito anterior colgado de
         /// una orden Pendiente además la adjudica (Enviada) y descarta las demás ofertas.
         /// </summary>
-        public PedidoCotizacion06AV AprobarCotizacion(string numeroCotizacion, Usuario06AV gerente)
+        public PedidoCotizacion06AV AprobarCotización(string numeroCotizacion, Usuario06AV gerente)
         {
             ExigirPatente(PatenteEnum06AV.AprobarCotizacion, "aprobar un pedido de cotización");
             if (gerente == null)
@@ -233,7 +233,7 @@ namespace BLL
                 Estado = EstadoOrdenCompra06AV.Enviada
             };
 
-            try { _mpp.RegistrarOrdenDesdeCotizacion(oc, cot.Numero); }
+            try { _mpp.AgregarOrdenCompra(oc, cot.Numero); }
             catch (Exception ex) { throw new AccesoDatosException06AV("No se pudo registrar la orden de compra.", ex); }
 
             var codigos = new HashSet<string>(oc.ComponentesFaltantes.Select(d => d.Componente.Codigo), StringComparer.OrdinalIgnoreCase);
@@ -269,7 +269,7 @@ namespace BLL
             return DateTime.Today.AddDays(plazo);
         }
 
-        public void DesaprobarCotizacion(string numeroCotizacion, Usuario06AV gerente)
+        public void DesaprobarCotización(string numeroCotizacion, Usuario06AV gerente)
         {
             ExigirPatente(PatenteEnum06AV.AprobarCotizacion, "desaprobar un pedido de cotización");
             if (gerente == null)

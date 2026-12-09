@@ -479,12 +479,12 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             {
                 if (!aprobar)
                 {
-                    _bll.DesaprobarCotizacion(cot.Numero, gerente);
+                    _bll.DesaprobarCotización(cot.Numero, gerente);
                     Cargar();
                     return;
                 }
 
-                PedidoCotizacion06AV aprobada = _bll.AprobarCotizacion(cot.Numero, gerente);
+                PedidoCotizacion06AV aprobada = _bll.AprobarCotización(cot.Numero, gerente);
                 Cargar();
 
                 if (aprobada.TieneOrdenCompra)
@@ -715,7 +715,7 @@ namespace PCFORGE_ValdezThiago_96VA.Controles
             if (_pedidoEnArmado == null || armada?.Proveedor == null) return;
             try
             {
-                var pedido = _bll.RegistrarPedidoCotizacion(armada.Proveedor.Id, armada.Precios, _pedidoEnArmado.FechaLimite,
+                var pedido = _bll.RegistrarCotizacion(armada.Proveedor.Id, armada.Precios, _pedidoEnArmado.FechaLimite,
                                                             armada.Condiciones, UsuarioSesion06AV.Instancia().UsuarioActual);
                 _pedidoEnArmado = null;
                 ConfirmacionForm.MostrarInfo(

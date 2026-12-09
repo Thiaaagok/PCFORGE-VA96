@@ -7,7 +7,7 @@ namespace DAL
 {
     public class ComprasDAL06AV
     {
-        public int RegistrarOrdenDesdeCotizacion(string id, string numeroCotizacion, DateTime fechaLimite)
+        public int AgregarOrdenCompra(string id, string numeroCotizacion, DateTime fechaLimite)
         {
             var salida = new SqlParameter("@NumeroCompra", SqlDbType.Int) { Direction = ParameterDirection.Output };
             EjecutarSPConSalida("sp_OrdenesCompra_RegistrarDesdeCotizacion", new Dictionary<string, object>
@@ -19,8 +19,8 @@ namespace DAL
             return salida.Value == null || salida.Value == DBNull.Value ? 0 : Convert.ToInt32(salida.Value);
         }
 
-        public void RegistrarCotizacion(string numero, int idProveedor, DateTime fechaLimite, string dniRepositor,
-                                        string condiciones, string detalleXml)
+        public void AgregarCotizacion(string numero, int idProveedor, DateTime fechaLimite, string dniRepositor,
+                                      string condiciones, string detalleXml)
         {
             EjecutarSPNonQuery("sp_Cotizacion_Registrar", new Dictionary<string, object>
             {
@@ -31,6 +31,31 @@ namespace DAL
                 { "@Condiciones", (object)condiciones ?? "" },
                 { "@Detalle", detalleXml }
             });
+        }
+
+        /// <summary>
+        /// Alta de un pedido de cotización junto con su detalle (XML de líneas) en un solo paso.
+        /// Atajo sobre AgregarCotizacion con la fecha límite de hoy.
+        /// </summary>
+        public void AgregarCotizacionConDetalle(string numero, string dniRepositor, int idProveedor,
+                                                string condiciones, string detalleXml)
+        {
+            AgregarCotizacion(numero, idProveedor, DateTime.Today, dniRepositor, condiciones, detalleXml);
+        }
+
+        /// <summary>Agrega una línea (componente y cantidad, sin precio) a un pedido de cotización existente.</summary>
+        public void AgregarDetalle(string numeroCotizacion, string codigoComponente, int cantidad)
+        {
+            SqlConnection conn = Conexion.Instancia.ObtenerConexion();
+            SqlCommand cmd = new SqlCommand(
+                "INSERT INTO PedidoCotizacionDetalle (NumeroCotizacion, CodigoComponente, Cantidad, PrecioUnitario) " +
+                "VALUES (@n, @c, @q, 0)", conn);
+            cmd.Parameters.AddWithValue("@n", numeroCotizacion);
+            cmd.Parameters.AddWithValue("@c", codigoComponente);
+            cmd.Parameters.AddWithValue("@q", cantidad);
+            conn.Open();
+            try { cmd.ExecuteNonQuery(); }
+            finally { conn.Close(); }
         }
 
         public DataTable ObtenerOrdenesCompra() => EjecutarSP("sp_OrdenesCompra_ObtenerTodas", null);
