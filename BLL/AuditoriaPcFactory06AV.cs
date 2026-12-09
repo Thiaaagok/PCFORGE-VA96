@@ -14,6 +14,21 @@ namespace BLL
         public static void Baja(string entidad, ModuloBitacora modulo) =>
             Registrar(b => b.Baja(entidad, modulo, DniOperador()));
 
+        /// <summary>
+        /// Deja constancia en la bitácora de un error de acceso a datos. Se graba en segundo plano
+        /// y sin recalcular el DV: si la base no responde, el mensaje al usuario no se demora.
+        /// </summary>
+        public static void Error(string descripcion)
+        {
+            string dni = null;
+            try { dni = DniOperador(); } catch { }
+            string texto = descripcion != null && descripcion.Length > 200 ? descripcion.Substring(0, 200) : descripcion;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try { new BitacoraBLL06AV().Error(texto, ModuloBitacora.General, dni); } catch { }
+            });
+        }
+
         private static string DniOperador() =>
             UsuarioSesion06AV.Instancia().UsuarioActual?.Dni;
 

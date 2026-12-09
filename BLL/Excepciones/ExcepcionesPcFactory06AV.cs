@@ -45,6 +45,25 @@ namespace BLL.Excepciones
     public class AccesoDatosException06AV : PcFactoryException06AV
     {
         public AccesoDatosException06AV(string mensaje, Exception inner)
-            : base(mensaje, inner, "PCF_DATOS") { }
+            : base(mensaje, inner, "PCF_DATOS")
+        {
+            // Todo fallo de acceso a datos pasa por acá: queda en la bitácora como Error.
+            AuditoriaPcFactory06AV.Error(mensaje + (inner != null ? " | " + inner.Message : ""));
+        }
+
+        /// <summary>
+        /// Si la causa es un aviso propio del sistema (por ejemplo "falta ejecutar el script 44"),
+        /// se muestra junto al mensaje general para que el usuario sepa qué hacer.
+        /// </summary>
+        public override string Message
+        {
+            get
+            {
+                var aviso = InnerException as InvalidOperationException;
+                return aviso == null || string.IsNullOrWhiteSpace(aviso.Message)
+                    ? base.Message
+                    : base.Message + "\n\n" + aviso.Message;
+            }
+        }
     }
 }
